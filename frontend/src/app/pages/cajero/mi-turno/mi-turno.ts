@@ -17,6 +17,7 @@ const formatoDinero = new Intl.NumberFormat('es-MX', { style: 'currency', curren
 })
 export class MiTurno implements OnInit {
   cargando: WritableSignal<boolean> = signal(true);
+  errorCarga = signal(false);
   enviando: WritableSignal<boolean> = signal(false);
   turno: WritableSignal<Turno | null> = signal(null);
   corte: WritableSignal<Turno | null> = signal(null);
@@ -44,6 +45,7 @@ export class MiTurno implements OnInit {
   }
 
   onAbrirSubmit(): void {
+    if (this.enviando() || this.cargando() || this.errorCarga() || this.turno()) return;
     if (this.formAbrir.invalid) {
       this.formAbrir.markAllAsTouched();
       return;
@@ -63,6 +65,7 @@ export class MiTurno implements OnInit {
   }
 
   onCerrarSubmit(): void {
+    if (this.enviando() || !this.turno()) return;
     if (this.formCerrar.invalid) {
       this.formCerrar.markAllAsTouched();
       return;
@@ -77,7 +80,7 @@ export class MiTurno implements OnInit {
 
   onConfirmarCierreClick(): void {
     const t = this.turno();
-    if (!t) return;
+    if (!t || this.enviando() || this.formCerrar.invalid) return;
     this.confirmandoCierre.set(false);
     const contado = Number(this.formCerrar.getRawValue().efectivoContado);
     this.enviando.set(true);
@@ -103,12 +106,16 @@ export class MiTurno implements OnInit {
 
   cargarTurno(): void {
     this.cargando.set(true);
+    this.errorCarga.set(false);
     this.turnosService.actual().subscribe({
       next: (t) => {
         this.turno.set(t);
         this.cargando.set(false);
       },
-      error: () => this.cargando.set(false),
+      error: () => {
+        this.errorCarga.set(true);
+        this.cargando.set(false);
+      },
     });
   }
 

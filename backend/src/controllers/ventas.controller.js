@@ -1,11 +1,13 @@
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
+const transaccion = require('../utils/transaccion');
 const { rangoFechas } = require('../utils/fechas');
 const { Venta, Producto, Turno, Cliente, MovimientoInventario } = require('../models');
 
 const POPULATE = [
   { path: 'cliente', select: 'nombre apellidos' },
   { path: 'usuario', select: 'nombre apellidos' },
+  { path: 'turno', select: 'estado' },
 ];
 
 const esAdmin = (usuario) => usuario.rol === 'administrador';
@@ -15,101 +17,68 @@ const esDueno = (venta, usuario) => {
 };
 const redondear = (n) => Math.round(n * 100) / 100;
 
-const generarFolio = async () => `V-${String((await Venta.countDocuments()) + 1).padStart(6, '0')}`;
-
-const crearConFolio = async (datos) => {
-  try {
-    return await Venta.create({ ...datos, folio: await generarFolio() });
-  } catch (err) {
-    if (err.code !== 11000) throw err;
-    return Venta.create({ ...datos, folio: await generarFolio() });
-  }
-};
-
-const moverExistencia = async (producto, cantidad, tipo, venta, usuarioId) => {
-  const existenciaNueva = producto.existencia + cantidad;
-  await Producto.updateOne({ _id: producto._id }, { $inc: { existencia: cantidad } });
-  await MovimientoInventario.create({
-    producto: producto._id,
-    tipo,
-    cantidad: Math.abs(cantidad),
-    existenciaAnterior: producto.existencia,
-    existenciaNueva,
-    motivo: tipo === 'venta' ? `Venta ${venta.folio}` : `Cancelación de venta ${venta.folio}`,
-    venta: venta._id,
-    usuario: usuarioId,
-  });
-};
+const validarNumero = (valor) =>
+  (typeof valor === 'number' || (typeof valor === 'string' && valor.trim() !== '')) &&
+  Number.isFinite(Number(valor));
 
 const registrar = asyncHandler(async (req, res) => {
   const { cliente, renglones, pagoRecibido } = req.body;
   if (!Array.isArray(renglones) || renglones.length === 0)
     throw new ApiError(400, 'La venta debe tener al menos un producto');
-  const pago = Number(pagoRecibido);
-  if (
-    pagoRecibido === undefined ||
-    pagoRecibido === null ||
-    pagoRecibido === '' ||
-    !Number.isFinite(pago) ||
-    pago < 0
-  ) {
+  if (!validarNumero(pagoRecibido) || Number(pagoRecibido) < 0) {
     throw new ApiError(400, 'El pago recibido es obligatorio y debe ser un número mayor o igual a cero');
   }
-
-  const turno = await Turno.findOne({ usuario: req.usuario._id, estado: 'abierto' });
-  if (!turno) throw new ApiError(409, 'Necesitas un turno abierto para registrar ventas');
-
-  if (cliente && !(await Cliente.exists({ _id: cliente })))
-    throw new ApiError(400, 'El cliente indicado no existe');
+  const pago = redondear(Number(pagoRecibido));
+  if (!Number.isSafeInteger(Math.round(pago * 100)))
+    throw new ApiError(400, 'El pago recibido es demasiado grande');
 
   const cantidades = new Map();
   for (const r of renglones) {
-    if (!r || !r.producto) throw new ApiError(400, 'Cada renglón debe indicar el producto y la cantidad');
-    const id = String(r.producto);
-    cantidades.set(id, (cantidades.get(id) || 0) + Number(r.cantidad));
-  }
-
-  const detalle = [];
-  let total = 0;
-  for (const [id, cantidad] of cantidades) {
-    if (!Number.isInteger(cantidad) || cantidad < 1)
+    if (!r || typeof r.producto !== 'string' || !/^[a-f\d]{24}$/i.test(r.producto))
+      throw new ApiError(400, 'Cada renglón debe indicar un producto válido');
+    if (!validarNumero(r.cantidad) || !Number.isSafeInteger(Number(r.cantidad)) || Number(r.cantidad) < 1)
       throw new ApiError(400, 'La cantidad de cada producto debe ser un entero mayor a cero');
-    const producto = await Producto.findById(id);
-    if (!producto || !producto.activo)
-      throw new ApiError(400, 'Uno de los productos no existe o está inactivo');
-    if (producto.existencia < cantidad) {
-      throw new ApiError(
-        400,
-        `Existencia insuficiente de "${producto.nombre}": hay ${producto.existencia} y se pidieron ${cantidad}`
-      );
-    }
-    const precioUnitario =
-      producto.enOferta && producto.precioOferta ? producto.precioOferta : producto.precioVenta;
-    const subtotal = redondear(precioUnitario * cantidad);
-    total = redondear(total + subtotal);
-    detalle.push({ producto: producto._id, nombre: producto.nombre, cantidad, precioUnitario, subtotal });
+    const cantidad = (cantidades.get(r.producto) || 0) + Number(r.cantidad);
+    if (!Number.isSafeInteger(cantidad)) throw new ApiError(400, 'La cantidad de productos es demasiado grande');
+    cantidades.set(r.producto, cantidad);
   }
 
-  if (pago < total) throw new ApiError(400, `El pago recibido ($${pago}) es menor que el total ($${total})`);
+  const ventaId = await transaccion(async (session) => {
+    const turno = await Turno.findOne({ usuario: req.usuario._id, estado: 'abierto' }).session(session);
+    if (!turno) throw new ApiError(409, 'Necesitas un turno abierto para registrar ventas');
+    if (cliente && !(await Cliente.exists({ _id: cliente }).session(session)))
+      throw new ApiError(400, 'El cliente indicado no existe');
 
-  const descontados = [];
-  for (const d of detalle) {
-    const p = await Producto.findOneAndUpdate(
-      { _id: d.producto, activo: true, existencia: { $gte: d.cantidad } },
-      { $inc: { existencia: -d.cantidad } },
-      { new: true }
-    );
-    if (!p) {
-      for (const x of descontados)
-        await Producto.updateOne({ _id: x.producto }, { $inc: { existencia: x.cantidad } });
-      throw new ApiError(400, `Existencia insuficiente de "${d.nombre}"`);
+    const detalle = [];
+    let total = 0;
+    for (const [id, cantidad] of cantidades) {
+      const producto = await Producto.findById(id).populate('categoria', 'nombre').session(session);
+      if (!producto || !producto.activo)
+        throw new ApiError(400, 'Uno de los productos no existe o está inactivo');
+      if (producto.existencia < cantidad) {
+        throw new ApiError(400, `Existencia insuficiente de "${producto.nombre}": hay ${producto.existencia} y se pidieron ${cantidad}`);
+      }
+      const precioUnitario = producto.enOferta && producto.precioOferta != null
+        ? producto.precioOferta : producto.precioVenta;
+      const subtotal = redondear(precioUnitario * cantidad);
+      total = redondear(total + subtotal);
+      if (!Number.isSafeInteger(Math.round(total * 100)))
+        throw new ApiError(400, 'El importe de la venta es demasiado grande');
+      detalle.push({
+        producto: producto._id,
+        nombre: producto.nombre,
+        categoria: producto.categoria?._id,
+        nombreCategoria: producto.categoria?.nombre,
+        cantidad,
+        precioUnitario,
+        subtotal,
+      });
     }
-    descontados.push({ ...d, existenciaNueva: p.existencia });
-  }
+    if (pago < total) throw new ApiError(400, `El pago recibido ($${pago}) es menor que el total ($${total})`);
 
-  let venta;
-  try {
-    venta = await crearConFolio({
+    const consecutivo = (await Venta.countDocuments().session(session)) + 1;
+    const [venta] = await Venta.create([{
+      folio: `V-${String(consecutivo).padStart(6, '0')}`,
       turno: turno._id,
       usuario: req.usuario._id,
       cliente: cliente || null,
@@ -117,31 +86,33 @@ const registrar = asyncHandler(async (req, res) => {
       total,
       pagoRecibido: pago,
       cambio: redondear(pago - total),
-    });
-  } catch (err) {
-    for (const x of descontados)
-      await Producto.updateOne({ _id: x.producto }, { $inc: { existencia: x.cantidad } });
-    throw err;
-  }
+    }], { session });
 
-  for (const x of descontados) {
-    await MovimientoInventario.create({
-      producto: x.producto,
-      tipo: 'venta',
-      cantidad: x.cantidad,
-      existenciaAnterior: x.existenciaNueva + x.cantidad,
-      existenciaNueva: x.existenciaNueva,
-      motivo: `Venta ${venta.folio}`,
-      venta: venta._id,
-      usuario: req.usuario._id,
-    });
-  }
+    for (const d of detalle) {
+      const producto = await Producto.findOneAndUpdate(
+        { _id: d.producto, activo: true, existencia: { $gte: d.cantidad } },
+        { $inc: { existencia: -d.cantidad } },
+        { new: true, session }
+      );
+      if (!producto) throw new ApiError(400, `Existencia insuficiente de "${d.nombre}"`);
+      await MovimientoInventario.create([{
+        producto: d.producto,
+        tipo: 'venta',
+        cantidad: d.cantidad,
+        existenciaAnterior: producto.existencia + d.cantidad,
+        existenciaNueva: producto.existencia,
+        motivo: `Venta ${venta.folio}`,
+        venta: venta._id,
+        usuario: req.usuario._id,
+      }], { session });
+    }
+    turno.totalVendido = redondear(turno.totalVendido + total);
+    turno.numeroTickets += 1;
+    await turno.save({ session });
+    return venta._id;
+  });
 
-  turno.totalVendido = redondear(turno.totalVendido + total);
-  turno.numeroTickets += 1;
-  await turno.save();
-
-  res.status(201).json(await venta.populate(POPULATE));
+  res.status(201).json(await Venta.findById(ventaId).populate(POPULATE));
 });
 
 const listar = asyncHandler(async (req, res) => {
@@ -151,10 +122,13 @@ const listar = asyncHandler(async (req, res) => {
   if (turno) filtro.turno = turno;
   if (desde || hasta) filtro.fecha = rangoFechas(desde, hasta);
 
-  const consulta = Venta.find(filtro).sort('-fecha').populate(POPULATE);
-  const n = parseInt(limite, 10);
-  if (n > 0) consulta.limit(n);
-
+  const consulta = Venta.find(filtro).sort({ fecha: -1, _id: -1 }).populate(POPULATE);
+  if (limite !== undefined) {
+    const n = Number(limite);
+    if (typeof limite !== 'string' || !/^\d+$/.test(limite) || !Number.isSafeInteger(n) || n < 1)
+      throw new ApiError(400, 'El límite debe ser un entero positivo');
+    consulta.limit(Math.min(n, 1000));
+  }
   res.json(await consulta);
 });
 
@@ -167,37 +141,41 @@ const obtener = asyncHandler(async (req, res) => {
 });
 
 const cancelar = asyncHandler(async (req, res) => {
-  const venta = await Venta.findById(req.params.id);
-  if (!venta) throw new ApiError(404, 'Venta no encontrada');
-  if (venta.estado === 'cancelada') throw new ApiError(409, 'La venta ya está cancelada');
-
-  const turno = await Turno.findById(venta.turno);
-  if (!esAdmin(req.usuario)) {
-    if (!esDueno(venta, req.usuario))
+  const ventaId = await transaccion(async (session) => {
+    const venta = await Venta.findById(req.params.id).session(session);
+    if (!venta) throw new ApiError(404, 'Venta no encontrada');
+    if (!esAdmin(req.usuario) && !esDueno(venta, req.usuario))
       throw new ApiError(403, 'Sólo puedes cancelar ventas de tu propio turno');
+    if (venta.estado === 'cancelada') throw new ApiError(409, 'La venta ya está cancelada');
+
+    const turno = await Turno.findById(venta.turno).session(session);
     if (!turno || turno.estado !== 'abierto')
       throw new ApiError(409, 'El turno de esta venta ya está cerrado');
-  }
 
-  const marcada = await Venta.findOneAndUpdate(
-    { _id: venta._id, estado: 'registrada' },
-    { estado: 'cancelada' }
-  );
-  if (!marcada) throw new ApiError(409, 'La venta ya está cancelada');
-  venta.estado = 'cancelada';
-
-  for (const r of venta.renglones) {
-    const producto = await Producto.findById(r.producto);
-    if (producto) await moverExistencia(producto, r.cantidad, 'cancelacion', venta, req.usuario._id);
-  }
-
-  if (turno && turno.estado === 'abierto') {
+    venta.estado = 'cancelada';
+    await venta.save({ session });
+    for (const r of venta.renglones) {
+      const producto = await Producto.findByIdAndUpdate(
+        r.producto, { $inc: { existencia: r.cantidad } }, { new: true, session }
+      );
+      if (!producto) throw new ApiError(409, 'No se puede devolver un producto que ya no existe');
+      await MovimientoInventario.create([{
+        producto: producto._id,
+        tipo: 'cancelacion',
+        cantidad: r.cantidad,
+        existenciaAnterior: producto.existencia - r.cantidad,
+        existenciaNueva: producto.existencia,
+        motivo: `Cancelación de venta ${venta.folio}`,
+        venta: venta._id,
+        usuario: req.usuario._id,
+      }], { session });
+    }
     turno.totalVendido = redondear(turno.totalVendido - venta.total);
     turno.numeroTickets = Math.max(0, turno.numeroTickets - 1);
-    await turno.save();
-  }
-
-  res.json(await venta.populate(POPULATE));
+    await turno.save({ session });
+    return venta._id;
+  });
+  res.json(await Venta.findById(ventaId).populate(POPULATE));
 });
 
 module.exports = { registrar, listar, obtener, cancelar };

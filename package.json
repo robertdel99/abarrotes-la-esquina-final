@@ -1,0 +1,14 @@
+{
+  "name": "abarrotes-esquina",
+  "version": "1.0.0",
+  "private": true,
+  "engines": { "node": ">=24 <25" },
+  "scripts": {
+    "preparar": "node scripts/preparar.js",
+    "datos": "node backend/src/seed.js",
+    "start": "node backend/src/server.js",
+    "build": "npm --prefix frontend run build",
+    "test": "npm --prefix backend test && npm --prefix frontend test -- --watch=false",
+    "prueba": "node backend/scripts/probar-integracion.js"
+  }
+}

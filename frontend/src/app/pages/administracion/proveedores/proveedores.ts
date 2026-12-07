@@ -105,6 +105,7 @@ export class Proveedores implements OnInit {
   }
 
   guardarProveedor(): void {
+    if (this.guardando()) return;
     const valores = this.formulario.getRawValue();
     const datos = {
       nombre: valores.nombre.trim(),

@@ -1,6 +1,6 @@
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
-const { Proveedor, Producto } = require('../models');
+const { Proveedor, Producto, MovimientoInventario } = require('../models');
 
 const CAMPOS_EDITABLES = ['nombre', 'contacto', 'telefono', 'correo', 'direccion', 'activo'];
 
@@ -50,6 +50,11 @@ const eliminar = asyncHandler(async (req, res) => {
   const productos = await Producto.countDocuments({ proveedor: proveedor._id });
   if (productos > 0) {
     throw new ApiError(409, `No se puede eliminar: el proveedor tiene ${productos} producto(s) asociado(s)`);
+  }
+  if (await MovimientoInventario.exists({ proveedor: proveedor._id })) {
+    proveedor.activo = false;
+    await proveedor.save();
+    return res.json({ mensaje: 'El proveedor tiene movimientos registrados; se marcó como inactivo' });
   }
 
   await proveedor.deleteOne();

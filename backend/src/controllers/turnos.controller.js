@@ -1,5 +1,6 @@
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
+const transaccion = require('../utils/transaccion');
 const { Turno } = require('../models');
 
 const POPULATE_USUARIO = ['usuario', 'nombre apellidos'];
@@ -7,7 +8,7 @@ const POPULATE_USUARIO = ['usuario', 'nombre apellidos'];
 const aMonto = (valor) => {
   if (typeof valor !== 'number' && (typeof valor !== 'string' || valor.trim() === '')) return null;
   const n = Number(valor);
-  return Number.isFinite(n) && n >= 0 ? n : null;
+  return Number.isFinite(n) && n >= 0 && Number.isSafeInteger(Math.round(n * 100)) ? Math.round(n * 100) / 100 : null;
 };
 
 const redondear = (n) => Math.round(n * 100) / 100;
@@ -46,27 +47,26 @@ const abrir = asyncHandler(async (req, res) => {
 });
 
 const cerrar = asyncHandler(async (req, res) => {
-  const turno = await buscarTurno(req.params.id);
-
-  if (!esAdmin(req.usuario) && !esDueno(turno, req.usuario)) {
-    throw new ApiError(403, 'Sólo puedes cerrar tu propio turno');
-  }
-  if (turno.estado === 'cerrado') throw new ApiError(409, 'El turno ya está cerrado');
-
   const efectivoContado = aMonto(req.body.efectivoContado);
   if (efectivoContado === null)
     throw new ApiError(400, 'El efectivo contado debe ser un número mayor o igual a cero');
 
-  const efectivoEsperado = redondear(turno.fondoInicial + (turno.totalVendido || 0));
-  const diferencia = redondear(efectivoContado - efectivoEsperado);
+  const turnoId = await transaccion(async (session) => {
+    const turno = await Turno.findById(req.params.id).session(session);
+    if (!turno) throw new ApiError(404, 'Turno no encontrado');
+    if (!esAdmin(req.usuario) && !esDueno(turno, req.usuario))
+      throw new ApiError(403, 'Sólo puedes cerrar tu propio turno');
+    if (turno.estado === 'cerrado') throw new ApiError(409, 'El turno ya está cerrado');
 
-  const cerrado = await Turno.findByIdAndUpdate(
-    turno._id,
-    { efectivoContado, efectivoEsperado, diferencia, fechaCierre: new Date(), estado: 'cerrado' },
-    { new: true, runValidators: true }
-  ).populate(...POPULATE_USUARIO);
-
-  res.json(cerrado);
+    turno.efectivoContado = efectivoContado;
+    turno.efectivoEsperado = redondear(turno.fondoInicial + turno.totalVendido);
+    turno.diferencia = redondear(efectivoContado - turno.efectivoEsperado);
+    turno.fechaCierre = new Date();
+    turno.estado = 'cerrado';
+    await turno.save({ session });
+    return turno._id;
+  });
+  res.json(await buscarTurno(turnoId));
 });
 
 const listar = asyncHandler(async (req, res) => {
@@ -78,7 +78,10 @@ const listar = asyncHandler(async (req, res) => {
   } else {
     filtro.usuario = req.usuario._id;
   }
-  if (estado) filtro.estado = estado;
+  if (estado) {
+    if (!['abierto', 'cerrado'].includes(estado)) throw new ApiError(400, 'Estado de turno no válido');
+    filtro.estado = estado;
+  }
 
   const turnos = await Turno.find(filtro)
     .populate(...POPULATE_USUARIO)

@@ -44,6 +44,7 @@ function conCantidad(r: RenglonTicket, cantidad: number): RenglonTicket {
 })
 export class PuntoDeVenta implements OnInit, OnDestroy {
   cargandoTurno: WritableSignal<boolean> = signal(true);
+  errorTurno = signal(false);
   turno: WritableSignal<Turno | null> = signal(null);
   hayTurno = computed(() => this.turno() !== null);
 
@@ -67,7 +68,7 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
   guardandoCliente: WritableSignal<boolean> = signal(false);
   puedeCrearClientes = computed(() => this.auth.tieneRol('cajero', 'administrador'));
   formCliente = inject(FormBuilder).nonNullable.group({
-    nombre: ['', [Validators.required, Validators.maxLength(80)]],
+    nombre: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(80)]],
     apellidos: ['', [Validators.maxLength(80)]],
     telefono: ['', [Validators.pattern(/^[0-9 ()+-]{7,15}$/)]],
   });
@@ -90,7 +91,8 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
       this.renglones().length > 0 &&
       this.cambio() !== null &&
       !this.pagoInsuficiente() &&
-      !this.cobrando(),
+      !this.cobrando() &&
+      !this.ventaRegistrada(),
   );
 
   ventaRegistrada: WritableSignal<Venta | null> = signal(null);
@@ -108,13 +110,22 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
   private notificaciones = inject(NotificacionesService);
 
   ngOnInit(): void {
+    this.cargarTurno();
+  }
+
+  cargarTurno(): void {
+    this.cargandoTurno.set(true);
+    this.errorTurno.set(false);
     this.turnos.actual().subscribe({
       next: (turno) => {
         this.turno.set(turno);
         this.cargandoTurno.set(false);
         if (turno) this.buscar();
       },
-      error: () => this.cargandoTurno.set(false),
+      error: () => {
+        this.errorTurno.set(true);
+        this.cargandoTurno.set(false);
+      },
     });
   }
 
@@ -237,6 +248,7 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
   }
 
   onSubmit(): void {
+    if (this.guardandoCliente()) return;
     if (this.formCliente.invalid) {
       this.formCliente.markAllAsTouched();
       return;
@@ -339,7 +351,7 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
   }
 
   precioDe(p: Producto): number {
-    return p.enOferta && p.precioOferta ? p.precioOferta : p.precioVenta;
+    return p.enOferta && p.precioOferta !== null ? p.precioOferta : p.precioVenta;
   }
 
   existenciaDe(p: Producto): number {
@@ -347,7 +359,7 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
   }
 
   puedeAgregar(p: Producto): boolean {
-    return p.activo && this.existenciaDe(p) > 0;
+    return this.hayTurno() && !this.cobrando() && !this.ventaRegistrada() && p.activo && this.existenciaDe(p) >= 1;
   }
 
   nombreCliente(c: { nombre: string; apellidos: string }): string {

@@ -13,7 +13,12 @@
   }
 </div>
 
-@if (!cargandoTurno() && !hayTurno()) {
+@if (errorTurno()) {
+  <div class="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+    <span>No se pudo consultar tu turno.</span>
+    <button type="button" class="btn btn-sm btn-outline-danger" (click)="cargarTurno()">Reintentar</button>
+  </div>
+} @else if (!cargandoTurno() && !hayTurno()) {
   <div
     class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2"
     role="alert"
@@ -23,7 +28,7 @@
   </div>
 }
 
-<fieldset [disabled]="!hayTurno()">
+<fieldset [disabled]="!hayTurno() || cargandoTurno() || errorTurno() || cobrando() || !!ventaRegistrada()">
   <div class="row g-3">
     <div class="col-lg-7">
       <div class="card h-100">
@@ -81,7 +86,7 @@
                     </div>
                     <div class="text-end flex-shrink-0">
                       <div>
-                        @if (p.enOferta && p.precioOferta) {
+                        @if (p.enOferta && p.precioOferta !== null) {
                           <span class="small text-secondary text-decoration-line-through me-1">
                             {{ p.precioVenta | currency: 'MXN' : 'symbol-narrow' }}
                           </span>
@@ -310,7 +315,7 @@
                       "
                     />
                     <div class="invalid-feedback">
-                      @if (formCliente.controls.nombre.hasError('required')) {
+                      @if (formCliente.controls.nombre.hasError('required') || formCliente.controls.nombre.hasError('pattern')) {
                         El nombre es obligatorio.
                       } @else {
                         El nombre es demasiado largo (máximo 80 caracteres).

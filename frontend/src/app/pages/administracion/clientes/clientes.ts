@@ -58,6 +58,7 @@ export class Clientes implements OnInit {
   }
 
   onGuardarSubmit(): void {
+    if (this.enviando()) return;
     this.intentoEnviar.set(true);
     if (this.formulario.invalid) {
       this.formulario.markAllAsTouched();

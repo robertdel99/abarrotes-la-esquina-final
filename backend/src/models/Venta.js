@@ -4,7 +4,14 @@ const renglonSchema = new mongoose.Schema(
   {
     producto: { type: mongoose.Schema.Types.ObjectId, ref: 'Producto', required: true },
     nombre: { type: String, required: true },
-    cantidad: { type: Number, required: true, min: [1, 'La cantidad mínima es 1'] },
+    categoria: { type: mongoose.Schema.Types.ObjectId, ref: 'Categoria' },
+    nombreCategoria: { type: String },
+    cantidad: {
+      type: Number,
+      required: true,
+      min: [1, 'La cantidad mínima es 1'],
+      validate: [Number.isSafeInteger, 'La cantidad debe ser un entero'],
+    },
     precioUnitario: { type: Number, required: true, min: 0 },
     subtotal: { type: Number, required: true, min: 0 },
   },

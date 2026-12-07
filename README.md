@@ -1,13 +1,31 @@
 abarrotes la esquina
 
-punto de venta para una tienda de abarrotes. en el avance del tercer parcial mejoré el catálogo público. puedes buscar un producto, elegir su categoría y ver solo lo que hay en existencia o en oferta. se muestran ocho productos por página. al abrir un producto y volver, sigues en la misma página con los mismos filtros.
+proyecto de roberto francisco delgado flores para aplicaciones web escalables.
 
-para correrlo necesitas node 22.12 o node 24 y mongodb en tu equipo.
+la tienda tiene catálogo público, ofertas, usuarios, productos, categorías, proveedores, clientes, inventario, ventas, turnos y reportes. cada empleado entra a las opciones de su rol.
 
-en la carpeta backend, ejecuta cp .env.example .env y luego npm ci. si es tu primera prueba, usa npm run seed en una base de prueba: este comando borra los datos de esa base y carga los de ejemplo. arranca la api con npm run dev.
+para abrirlo en mac o windows necesitas node.js 24 y docker desktop. descarga el zip desde code, descomprímelo y abre esa carpeta en visual studio code. abre docker y espera a que esté listo. en windows usa la terminal símbolo del sistema. dentro de la carpeta donde está este readme, ejecuta cada línea por separado:
 
-en otra terminal, entra a frontend y ejecuta npm ci y npm start. abre http://localhost:4200/catalogo. puedes consultar el catálogo sin iniciar sesión.
+docker compose up -d --wait
 
-si quieres entrar a caja o al inventario, las cuentas de ejemplo están en backend/src/seed.js.
+npm run preparar
 
-para probar el avance con los datos de ejemplo, pulsa siguiente, abre un producto y vuelve al catálogo. después marca en oferta para ver solo los productos con descuento.
+npm run datos
+
+npm start
+
+abre http://127.0.0.1:3000 y deja la terminal abierta. la primera preparación necesita internet. los datos de ejemplo solo se cargan si la base está vacía; repetir el comando conserva lo que ya guardaste.
+
+puedes entrar con estas cuentas de ejemplo. respeta las mayúsculas de las contraseñas:
+
+administrador: admin@laesquina.com / Admin1234
+
+cajero: cajero@laesquina.com / Cajero1234
+
+auxiliar: auxiliar@laesquina.com / Auxiliar1234
+
+para probar una venta, entra como cajero, abre turno con un fondo de caja, agrega un producto y cobra. revisa el ticket y después cierra el turno. el administrador puede consultar el reporte y el corte.
+
+para volver a abrirlo, inicia docker, ejecuta docker compose up -d --wait y luego npm start. para detenerlo usa ctrl+c y docker compose down. los datos permanecen guardados.
+
+npm test ejecuta las pruebas de componentes y validaciones. npm run prueba revisa la api con una base separada llamada abarrotes_pruebas, que se vacía al terminar.

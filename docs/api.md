@@ -50,8 +50,8 @@ El catálogo acepta `buscar`, `categoria`, `disponibles=true` y `ofertas=true` j
 
 | Método | Ruta | Quién puede |
 | --- | --- | --- |
-| GET | `/api/productos` | ...TODOS |
-| GET | `/api/productos/:id` | ...TODOS |
+| GET | `/api/productos` | cajero, auxiliar, administrador |
+| GET | `/api/productos/:id` | cajero, auxiliar, administrador |
 | POST | `/api/productos` | auxiliar, administrador |
 | PUT | `/api/productos/:id` | auxiliar, administrador |
 | DELETE | `/api/productos/:id` | administrador |
@@ -70,11 +70,11 @@ El catálogo acepta `buscar`, `categoria`, `disponibles=true` y `ofertas=true` j
 
 | Método | Ruta | Quién puede |
 | --- | --- | --- |
-| GET | `/api/usuarios` | público |
-| GET | `/api/usuarios/:id` | público |
-| POST | `/api/usuarios` | público |
-| PUT | `/api/usuarios/:id` | público |
-| DELETE | `/api/usuarios/:id` | público |
+| GET | `/api/usuarios` | administrador |
+| GET | `/api/usuarios/:id` | administrador |
+| POST | `/api/usuarios` | administrador |
+| PUT | `/api/usuarios/:id` | administrador |
+| DELETE | `/api/usuarios/:id` | administrador |
 
 ## `/api/turnos`
 
@@ -111,4 +111,4 @@ El catálogo acepta `buscar`, `categoria`, `disponibles=true` y `ofertas=true` j
 | GET | `/api/reportes/productos-mas-vendidos` | administrador |
 | GET | `/api/reportes/ventas-por-categoria` | administrador |
 
-Total: 48 rutas.
+las ventas solo se cancelan mientras su turno está abierto. los reportes reciben desde y hasta en formato aaaa-mm-dd y usan la zona horaria de la tienda.

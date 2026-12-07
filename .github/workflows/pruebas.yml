@@ -1,0 +1,42 @@
+name: pruebas tienda
+on:
+  push:
+    branches: [main, entrega-final]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      NG_CLI_ANALYTICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - run: docker compose up -d --wait
+      - run: npm run preparar
+      - run: npm test
+      - run: npm run prueba
+      - run: npm install --prefix .local/pruebas --no-save --no-package-lock playwright@1.58.2
+      - run: node .local/pruebas/node_modules/playwright/cli.js install --with-deps chromium
+      - name: comprobar navegador
+        run: node backend/scripts/probar-integracion.js --navegador
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-tienda
+          path: .local/evidencias
+          if-no-files-found: ignore
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down

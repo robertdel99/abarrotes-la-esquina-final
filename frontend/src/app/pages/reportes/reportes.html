@@ -31,6 +31,9 @@
           ) {
             <div class="invalid-feedback">La fecha inicial es obligatoria</div>
           }
+          @if (formulario.controls.desde.touched && formulario.controls.desde.hasError('fechaInvalida')) {
+            <div class="invalid-feedback">Escribe una fecha válida</div>
+          }
         </div>
         <div class="col-sm-4 col-md-3">
           <label class="form-label mb-1" for="hasta">Hasta</label>
@@ -49,6 +52,9 @@
             formulario.controls.hasta.touched && formulario.controls.hasta.hasError('required')
           ) {
             <div class="invalid-feedback">La fecha final es obligatoria</div>
+          }
+          @if (formulario.controls.hasta.touched && formulario.controls.hasta.hasError('fechaInvalida')) {
+            <div class="invalid-feedback">Escribe una fecha válida</div>
           }
         </div>
         <div class="col-sm-4 col-md-3">
@@ -70,16 +76,25 @@
     </div>
   </form>
 
-  @if (cargando() && !cargado()) {
+  @if (fallo()) {
+    <div class="alert alert-warning" role="alert">
+      No se pudieron cargar los reportes. Revisa la conexión e intenta de nuevo.
+      @if (cargado()) {
+        <span>Se muestran los datos de la última consulta.</span>
+      }
+      <button type="button" class="btn btn-sm btn-outline-secondary ms-2" (click)="cargarReportes()"
+        [disabled]="formulario.invalid || cargando()">Reintentar</button>
+    </div>
+  }
+
+  @if (cargando()) {
     <div class="text-center text-secondary py-5">
       <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
       Cargando reportes...
     </div>
-  } @else if (fallo() && !cargado()) {
-    <p class="text-secondary">
-      No se pudieron cargar los reportes. Revisa las fechas e intenta de nuevo.
-    </p>
-  } @else if (resumen(); as r) {
+  }
+
+  @if (resumen(); as r) {
     <div class="row g-3 mb-4">
       <div class="col-sm-4">
         <div class="card h-100">

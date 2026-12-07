@@ -1,14 +1,13 @@
-# Estado del proyecto
+entrega final
 
-avance del tercer parcial. el catálogo público ya filtra existencias y ofertas desde la api, muestra ocho productos por página y conserva la búsqueda al volver de un producto.
+catálogo público con búsqueda, categorías, ofertas, disponibilidad y páginas. los filtros se conservan al regresar de un producto.
 
-## Funciona
+cajero: apertura de turno, clientes, venta con ticket, cancelación dentro del turno abierto y corte de caja.
 
-- Parte pública sin sesión: inicio con ofertas de la semana y datos de la tienda, catálogo con búsqueda y filtro por categoría, detalle de producto.
-- Inicio de sesión con JWT y redirección según el rol; menú lateral que sólo muestra lo que cada rol puede usar; guards de ruta e interceptores de token y de errores.
-- Cajero: abrir turno, punto de venta (búsqueda de productos, ticket, cliente opcional o público en general, cobro con cambio, ticket con folio), ventas del turno con cancelación, corte de caja con diferencia.
-- Auxiliar: alta y edición de productos, categorías y proveedores; entradas, salidas y mermas de inventario; existencias bajas.
-- Administrador: todo lo anterior más eliminación (lógica cuando hay historial), usuarios, clientes, ofertas de la semana, historial de cortes y reportes (ventas por día, productos más vendidos, ventas por categoría).
-- CRUD completo en Usuario, Producto, Categoría, Proveedor y Cliente; Venta, Turno y Movimiento de inventario como registros históricos.
-- Manejo de errores en ambos lados: middleware central en Express (validación, duplicados, JWT, 404) y notificaciones en Angular.
-- Datos de prueba (`npm run seed`) y pruebas de la API (`npm run prueba`).
+auxiliar: productos, categorías, proveedores y movimientos de inventario.
+
+administrador: usuarios, catálogo, clientes, inventario, ofertas, turnos y reportes por fecha, producto y categoría.
+
+las ventas y cancelaciones guardan juntos el ticket, el inventario y el total del turno. los reportes excluyen las ventas canceladas.
+
+el readme tiene los pasos para arrancarlo y las cuentas de ejemplo. la propuesta original está en docs/propuesta.

@@ -28,13 +28,17 @@ const perfil = asyncHandler(async (req, res) => {
 const actualizarPerfil = asyncHandler(async (req, res) => {
   const { nombre, apellidos, correo, contrasena, contrasenaActual } = req.body;
   const usuario = await Usuario.findById(req.usuario._id).select('+contrasena');
+  if (!usuario || !usuario.activo) throw new ApiError(401, 'La sesión ya no es válida');
+  if (contrasena !== undefined && typeof contrasena !== 'string')
+    throw new ApiError(400, 'La contraseña debe ser texto');
 
   if (nombre !== undefined) usuario.nombre = nombre;
   if (apellidos !== undefined) usuario.apellidos = apellidos;
   if (correo !== undefined) usuario.correo = correo;
 
   if (contrasena) {
-    if (!contrasenaActual || !(await usuario.compararContrasena(contrasenaActual))) {
+    if (typeof contrasenaActual !== 'string' || !contrasenaActual ||
+        !(await usuario.compararContrasena(contrasenaActual))) {
       throw new ApiError(400, 'La contraseña actual no es correcta');
     }
     usuario.contrasena = contrasena;

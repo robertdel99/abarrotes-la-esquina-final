@@ -99,6 +99,7 @@ export class Categorias implements OnInit {
   }
 
   guardarCategoria(): void {
+    if (this.guardando()) return;
     const valores = this.formulario.getRawValue();
     const datos = {
       nombre: valores.nombre.trim(),

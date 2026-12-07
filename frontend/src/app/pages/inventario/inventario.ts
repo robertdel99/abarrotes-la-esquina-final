@@ -125,8 +125,8 @@ export class Inventario implements OnInit {
     this.filtros.valueChanges
       .pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.cargarMovimientos());
-    this.productosService.listar().subscribe((lista) => this.productos.set(lista));
-    this.proveedoresService.listar().subscribe((lista) => this.proveedores.set(lista));
+    this.productosService.listar().subscribe({ next: (lista) => this.productos.set(lista), error: () => {} });
+    this.proveedoresService.listar().subscribe({ next: (lista) => this.proveedores.set(lista), error: () => {} });
     this.cargarMovimientos();
   }
 
@@ -183,6 +183,7 @@ export class Inventario implements OnInit {
   }
 
   registrarMovimiento(): void {
+    if (this.enviando()) return;
     const valores = this.formulario.getRawValue();
     const datos: NuevoMovimiento = {
       producto: valores.producto,

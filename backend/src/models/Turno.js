@@ -20,4 +20,9 @@ const turnoSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+turnoSchema.index(
+  { usuario: 1 },
+  { unique: true, partialFilterExpression: { estado: 'abierto' } }
+);
+
 module.exports = mongoose.model('Turno', turnoSchema);

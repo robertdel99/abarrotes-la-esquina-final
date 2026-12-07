@@ -70,14 +70,14 @@ export class Productos implements OnInit {
 
   form = inject(FormBuilder).nonNullable.group(
     {
-      codigo: ['', Validators.required],
-      nombre: ['', Validators.required],
+      codigo: ['', [Validators.required, Validators.pattern(/\S/)]],
+      nombre: ['', [Validators.required, Validators.pattern(/\S/)]],
       descripcion: '',
       categoria: ['', Validators.required],
       proveedor: ['', Validators.required],
       precioVenta: [null as number | null, [Validators.required, Validators.min(0)]],
       precioCompra: [null as number | null, [Validators.required, Validators.min(0)]],
-      unidadMedida: ['pieza', Validators.required],
+      unidadMedida: ['pieza', [Validators.required, Validators.pattern(/\S/)]],
       existencia: [0, [Validators.required, Validators.min(0)]],
       existenciaMinima: [5, [Validators.required, Validators.min(0)]],
       imagen: '',
@@ -122,8 +122,8 @@ export class Productos implements OnInit {
       .pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.cargarProductos());
     this.cargarProductos();
-    this.categoriasService.listar().subscribe((lista) => this.categorias.set(lista));
-    this.proveedoresService.listar().subscribe((lista) => this.proveedores.set(lista));
+    this.categoriasService.listar().subscribe({ next: (lista) => this.categorias.set(lista), error: () => {} });
+    this.proveedoresService.listar().subscribe({ next: (lista) => this.proveedores.set(lista), error: () => {} });
   }
 
   onBuscarSubmit(): void {
@@ -203,6 +203,7 @@ export class Productos implements OnInit {
   }
 
   guardarProducto(): void {
+    if (this.guardando()) return;
     this.intentoEnviar.set(true);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -266,7 +267,7 @@ export class Productos implements OnInit {
   mensajeDe(campo: string): string {
     const c = this.form.get(campo);
     if (!c || c.valid || !(c.touched || this.intentoEnviar())) return '';
-    if (c.hasError('required')) return 'Este campo es obligatorio';
+    if (c.hasError('required') || c.hasError('pattern')) return 'Este campo es obligatorio';
     if (c.hasError('min')) return 'No puede ser negativo';
     return 'Valor no válido';
   }

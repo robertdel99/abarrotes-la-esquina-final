@@ -25,18 +25,29 @@ const productoSchema = new mongoose.Schema(
       type: Number,
       required: [true, 'El precio de venta es obligatorio'],
       min: [0, 'El precio no puede ser negativo'],
+      validate: [Number.isFinite, 'El precio debe ser un número finito'],
     },
     precioCompra: {
       type: Number,
       required: [true, 'El precio de compra es obligatorio'],
       min: [0, 'El precio no puede ser negativo'],
+      validate: [Number.isFinite, 'El precio debe ser un número finito'],
     },
     unidadMedida: { type: String, trim: true, default: 'pieza' },
-    existencia: { type: Number, default: 0, min: [0, 'La existencia no puede ser negativa'] },
-    existenciaMinima: { type: Number, default: 5, min: 0 },
+    existencia: {
+      type: Number, default: 0, min: [0, 'La existencia no puede ser negativa'],
+      validate: [Number.isSafeInteger, 'La existencia debe ser un número entero'],
+    },
+    existenciaMinima: {
+      type: Number, default: 5, min: 0,
+      validate: [Number.isSafeInteger, 'La existencia mínima debe ser un número entero'],
+    },
     imagen: { type: String, trim: true, default: '' },
     enOferta: { type: Boolean, default: false },
-    precioOferta: { type: Number, min: 0, default: null },
+    precioOferta: {
+      type: Number, min: 0, default: null,
+      validate: [(valor) => valor === null || Number.isFinite(valor), 'El precio de oferta debe ser un número finito'],
+    },
     activo: { type: Boolean, default: true },
   },
   { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }

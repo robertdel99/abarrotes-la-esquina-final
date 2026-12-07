@@ -1,25 +1,15 @@
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
-const { SOLO_FECHA, parsearFecha } = require('../utils/fechas');
+const { ZONA_HORARIA, fechaCalendario, moverFecha, parsearFecha, finDeDia } = require('../utils/fechas');
 const { Venta, Producto, Categoria } = require('../models');
 
-const ZONA_HORARIA = process.env.ZONA_HORARIA || 'America/Mexico_City';
 const DIAS_POR_DEFECTO = 30;
 
 const redondear = (n) => Math.round((n || 0) * 100) / 100;
 
 const rangoFechas = (query) => {
-  const hasta = query.hasta ? parsearFecha(query.hasta, 'hasta') : new Date();
-  if (!query.hasta || SOLO_FECHA.test(query.hasta)) hasta.setHours(23, 59, 59, 999);
-
-  let desde;
-  if (query.desde) {
-    desde = parsearFecha(query.desde, 'desde');
-  } else {
-    desde = new Date(hasta);
-    desde.setDate(desde.getDate() - DIAS_POR_DEFECTO);
-    desde.setHours(0, 0, 0, 0);
-  }
+  const hasta = finDeDia(query.hasta ?? fechaCalendario(), 'hasta');
+  const desde = parsearFecha(query.desde ?? moverFecha(fechaCalendario(hasta), 1 - DIAS_POR_DEFECTO), 'desde');
 
   if (desde > hasta) throw new ApiError(400, 'La fecha "desde" no puede ser posterior a "hasta"');
   return { desde, hasta };
@@ -52,11 +42,14 @@ const resumenVentas = asyncHandler(async (req, res) => {
 });
 
 const productosMasVendidos = asyncHandler(async (req, res) => {
-  const limite = Math.min(Math.max(parseInt(req.query.limite, 10) || 10, 1), 100);
+  const valor = req.query.limite ?? '10';
+  if (typeof valor !== 'string' || !/^\d+$/.test(valor) || Number(valor) < 1 || Number(valor) > 100)
+    throw new ApiError(400, 'El límite debe ser un entero entre 1 y 100');
+  const limite = Number(valor);
 
   const productos = await Venta.aggregate([
     { $match: filtroVentas(req.query) },
-    { $sort: { fecha: -1 } },
+    { $sort: { fecha: -1, _id: -1 } },
     { $unwind: '$renglones' },
     {
       $group: {
@@ -66,7 +59,7 @@ const productosMasVendidos = asyncHandler(async (req, res) => {
         total: { $sum: '$renglones.subtotal' },
       },
     },
-    { $sort: { cantidad: -1, total: -1 } },
+    { $sort: { cantidad: -1, total: -1, _id: 1 } },
     { $limit: limite },
     { $project: { _id: 0, producto: '$_id', nombre: 1, cantidad: 1, total: { $round: ['$total', 2] } } },
   ]);
@@ -86,7 +79,7 @@ const ventasPorCategoria = asyncHandler(async (req, res) => {
         as: 'producto',
       },
     },
-    { $unwind: '$producto' },
+    { $unwind: { path: '$producto', preserveNullAndEmptyArrays: true } },
     {
       $lookup: {
         from: Categoria.collection.name,
@@ -95,16 +88,16 @@ const ventasPorCategoria = asyncHandler(async (req, res) => {
         as: 'categoria',
       },
     },
-    { $unwind: '$categoria' },
+    { $unwind: { path: '$categoria', preserveNullAndEmptyArrays: true } },
     {
       $group: {
-        _id: '$categoria._id',
-        nombre: { $first: '$categoria.nombre' },
+        _id: { $ifNull: ['$renglones.categoria', '$categoria._id'] },
+        nombre: { $first: { $ifNull: ['$renglones.nombreCategoria', '$categoria.nombre', 'Sin categoría'] } },
         total: { $sum: '$renglones.subtotal' },
         cantidad: { $sum: '$renglones.cantidad' },
       },
     },
-    { $sort: { total: -1 } },
+    { $sort: { total: -1, _id: 1 } },
     { $project: { _id: 0, categoria: '$_id', nombre: 1, total: { $round: ['$total', 2] }, cantidad: 1 } },
   ]);
 

@@ -1,4 +1,4 @@
-import { Component, WritableSignal, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, WritableSignal, effect, inject, input, signal } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
@@ -21,13 +21,16 @@ export class DetalleProducto {
   nombreDe = nombreDe;
 
   id = input.required<string>();
+  private intento = signal(0);
 
   private publico = inject(PublicoService);
 
   constructor() {
-    effect(() => {
+    effect((onCleanup) => {
       const id = this.id();
-      untracked(() => this.cargarProducto(id));
+      this.intento();
+      const consulta = this.cargarProducto(id);
+      onCleanup(() => consulta.unsubscribe());
     });
   }
 
@@ -35,11 +38,15 @@ export class DetalleProducto {
     this.imagenRota.set(true);
   }
 
-  private cargarProducto(id: string): void {
+  reintentar(): void {
+    this.intento.update((valor) => valor + 1);
+  }
+
+  private cargarProducto(id: string) {
     this.estado.set('cargando');
     this.producto.set(null);
     this.imagenRota.set(false);
-    this.publico.producto(id, true).subscribe({
+    return this.publico.producto(id, true).subscribe({
       next: (p) => {
         this.producto.set(p);
         this.estado.set('listo');

@@ -108,7 +108,7 @@ export class Ventas implements OnInit {
 
   onConfirmarCancelarClick(): void {
     const venta = this.cancelando();
-    if (!venta) return;
+    if (!venta || this.enviando() || !this.puedeCancelar(venta)) return;
     this.cancelando.set(null);
     this.enviando.set(true);
     this.ventasService.cancelar(venta._id).subscribe({
@@ -151,7 +151,8 @@ export class Ventas implements OnInit {
   }
 
   puedeCancelar(venta: Venta): boolean {
-    if (venta.estado !== 'registrada') return false;
+    if (this.enviando() || venta.estado !== 'registrada') return false;
+    if (typeof venta.turno === 'object' && venta.turno.estado === 'cerrado') return false;
     if (this.esAdmin()) return true;
     const turno = this.turnoActual();
     return turno !== null && idDe(venta.turno) === turno._id;

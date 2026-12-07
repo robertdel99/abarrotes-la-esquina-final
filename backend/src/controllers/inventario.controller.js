@@ -1,6 +1,7 @@
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
-const { parsearFecha, finDeDia } = require('../utils/fechas');
+const { rangoFechas } = require('../utils/fechas');
+const transaccion = require('../utils/transaccion');
 const { MovimientoInventario, Producto, Proveedor } = require('../models');
 
 const TIPOS_MANUALES = ['entrada', 'salida', 'merma'];
@@ -12,21 +13,23 @@ const POPULATE_MOVIMIENTO = [
 ];
 
 const listarMovimientos = asyncHandler(async (req, res) => {
-  const { producto, tipo, desde, hasta, limite } = req.query;
+  const { producto, tipo, venta, desde, hasta, limite } = req.query;
 
   const filtro = {};
   if (producto) filtro.producto = producto;
+  if (venta) filtro.venta = venta;
   if (tipo) {
     if (!MovimientoInventario.TIPOS.includes(tipo)) throw new ApiError(400, 'Tipo de movimiento no válido');
     filtro.tipo = tipo;
   }
-  if (desde || hasta) {
-    filtro.fecha = {};
-    if (desde) filtro.fecha.$gte = parsearFecha(desde, 'desde');
-    if (hasta) filtro.fecha.$lte = finDeDia(hasta, 'hasta');
+  if (desde || hasta) filtro.fecha = rangoFechas(desde, hasta);
+  let maximo = 200;
+  if (limite !== undefined) {
+    const n = Number(limite);
+    if (typeof limite !== 'string' || !/^\d+$/.test(limite) || !Number.isSafeInteger(n) || n < 1)
+      throw new ApiError(400, 'El límite debe ser un entero positivo');
+    maximo = Math.min(n, 1000);
   }
-
-  const maximo = Number(limite) > 0 ? Math.floor(Number(limite)) : 200;
 
   const movimientos = await MovimientoInventario.find(filtro)
     .sort({ fecha: -1 })
@@ -37,58 +40,47 @@ const listarMovimientos = asyncHandler(async (req, res) => {
 
 const registrarMovimiento = asyncHandler(async (req, res) => {
   const { producto: productoId, tipo, cantidad, motivo, proveedor } = req.body;
-
   if (!productoId) throw new ApiError(400, 'El producto es obligatorio');
-  if (!TIPOS_MANUALES.includes(tipo)) {
+  if (!TIPOS_MANUALES.includes(tipo))
     throw new ApiError(400, 'El tipo debe ser entrada, salida o merma');
-  }
   const unidades = Number(cantidad);
-  if (!Number.isInteger(unidades) || unidades <= 0) {
+  if ((typeof cantidad !== 'number' && typeof cantidad !== 'string') || !Number.isSafeInteger(unidades) || unidades <= 0)
     throw new ApiError(400, 'La cantidad debe ser un número entero mayor que cero');
-  }
 
-  const producto = await Producto.findById(productoId);
-  if (!producto) throw new ApiError(404, 'Producto no encontrado');
+  const movimientoId = await transaccion(async (session) => {
+    const producto = await Producto.findById(productoId).session(session);
+    if (!producto) throw new ApiError(404, 'Producto no encontrado');
+    let proveedorId = null;
+    if (tipo === 'entrada' && proveedor) {
+      if (!(await Proveedor.exists({ _id: proveedor, activo: true }).session(session)))
+        throw new ApiError(404, 'Proveedor no encontrado o inactivo');
+      proveedorId = proveedor;
+    }
+    const delta = tipo === 'entrada' ? unidades : -unidades;
+    if (!Number.isSafeInteger(producto.existencia + delta))
+      throw new ApiError(400, 'La existencia resultante es demasiado grande');
+    if (producto.existencia + delta < 0)
+      throw new ApiError(400, `Existencia insuficiente de "${producto.nombre}": hay ${producto.existencia} y se quieren retirar ${unidades}`);
 
-  let proveedorId = null;
-  if (tipo === 'entrada' && proveedor) {
-    if (!(await Proveedor.exists({ _id: proveedor }))) throw new ApiError(404, 'Proveedor no encontrado');
-    proveedorId = proveedor;
-  }
-
-  const delta = tipo === 'entrada' ? unidades : -unidades;
-  if (producto.existencia + delta < 0) {
-    throw new ApiError(
-      400,
-      `Existencia insuficiente de "${producto.nombre}": hay ${producto.existencia} y se quieren retirar ${unidades}`
+    const actualizado = await Producto.findOneAndUpdate(
+      { _id: producto._id, ...(delta < 0 && { existencia: { $gte: unidades } }) },
+      { $inc: { existencia: delta } },
+      { new: true, session }
     );
-  }
-
-  const movimiento = new MovimientoInventario({
-    producto: producto._id,
-    tipo,
-    cantidad: unidades,
-    existenciaAnterior: producto.existencia,
-    existenciaNueva: producto.existencia + delta,
-    motivo,
-    proveedor: proveedorId,
-    usuario: req.usuario._id,
+    if (!actualizado) throw new ApiError(400, `Existencia insuficiente de "${producto.nombre}"`);
+    const [movimiento] = await MovimientoInventario.create([{
+      producto: producto._id,
+      tipo,
+      cantidad: unidades,
+      existenciaAnterior: actualizado.existencia - delta,
+      existenciaNueva: actualizado.existencia,
+      motivo,
+      proveedor: proveedorId,
+      usuario: req.usuario._id,
+    }], { session });
+    return movimiento._id;
   });
-  await movimiento.validate();
-
-  const actualizado = await Producto.findOneAndUpdate(
-    { _id: producto._id, ...(delta < 0 && { existencia: { $gte: unidades } }) },
-    { $inc: { existencia: delta } },
-    { new: true }
-  );
-  if (!actualizado) throw new ApiError(400, `Existencia insuficiente de "${producto.nombre}"`);
-
-  movimiento.existenciaAnterior = actualizado.existencia - delta;
-  movimiento.existenciaNueva = actualizado.existencia;
-  await movimiento.save();
-
-  await movimiento.populate(POPULATE_MOVIMIENTO);
-  res.status(201).json(movimiento);
+  res.status(201).json(await MovimientoInventario.findById(movimientoId).populate(POPULATE_MOVIMIENTO));
 });
 
 const listarBajos = asyncHandler(async (req, res) => {

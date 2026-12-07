@@ -1,6 +1,7 @@
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
-const { Producto, Venta, MovimientoInventario } = require('../models');
+const mongoose = require('mongoose');
+const { Producto, Venta, MovimientoInventario, Categoria, Proveedor } = require('../models');
 
 const CAMPOS_BASE = [
   'codigo',
@@ -29,7 +30,37 @@ const tomarDatos = (body, usuario, esCreacion) => {
 
   const datos = {};
   for (const campo of permitidos) if (body[campo] !== undefined) datos[campo] = body[campo];
+  for (const campo of ['enOferta', 'activo']) {
+    if (datos[campo] !== undefined && typeof datos[campo] !== 'boolean')
+      throw new ApiError(400, `El campo ${campo} debe ser verdadero o falso`);
+  }
+  for (const campo of ['precioVenta', 'precioCompra', 'precioOferta', 'existencia', 'existenciaMinima']) {
+    if (datos[campo] === undefined || (campo === 'precioOferta' && datos[campo] === null)) continue;
+    const valor = datos[campo];
+    const numero = Number(valor);
+    if (
+      !['number', 'string'].includes(typeof valor) ||
+      (typeof valor === 'string' && !valor.trim()) ||
+      !Number.isFinite(numero) ||
+      numero < 0 ||
+      !Number.isSafeInteger(Math.round(numero * 100)) ||
+      (campo.startsWith('existencia') && !Number.isSafeInteger(numero))
+    ) throw new ApiError(400, `El campo ${campo} debe ser un número válido mayor o igual a cero`);
+    datos[campo] = numero;
+  }
   return datos;
+};
+
+const validarReferencias = async (datos) => {
+  for (const [campo, Modelo, nombre] of [
+    ['categoria', Categoria, 'La categoría'],
+    ['proveedor', Proveedor, 'El proveedor'],
+  ]) {
+    if (datos[campo] === undefined) continue;
+    if (typeof datos[campo] !== 'string' || !mongoose.isObjectIdOrHexString(datos[campo]) ||
+        !(await Modelo.exists({ _id: datos[campo] })))
+      throw new ApiError(400, `${nombre} no existe`);
+  }
 };
 
 const validarOferta = ({ enOferta, precioOferta, precioVenta }) => {
@@ -70,6 +101,7 @@ const crear = asyncHandler(async (req, res) => {
   const datos = tomarDatos(req.body, req.usuario, true);
   if (!datos.enOferta) datos.precioOferta = null;
   validarOferta(datos);
+  await validarReferencias(datos);
 
   const producto = await Producto.create(datos);
   await poblar(producto);
@@ -84,6 +116,7 @@ const actualizar = asyncHandler(async (req, res) => {
   if (datos.enOferta === false) datos.precioOferta = null;
 
   validarOferta({ ...actual.toObject(), ...datos });
+  await validarReferencias(datos);
 
   const producto = await poblar(
     Producto.findByIdAndUpdate(req.params.id, datos, { new: true, runValidators: true })

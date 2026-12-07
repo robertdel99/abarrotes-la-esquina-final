@@ -11,6 +11,10 @@ body {
   background: #f8f9fa;
 }
 
+.min-w-0 {
+  min-width: 0;
+}
+
 .btn-primary {
   --bs-btn-bg: var(--verde);
   --bs-btn-border-color: var(--verde);

@@ -19,6 +19,10 @@ const usuarioSchema = new mongoose.Schema(
       type: String,
       required: [true, 'La contraseña es obligatoria'],
       minlength: [8, 'La contraseña debe tener al menos 8 caracteres'],
+      validate: [
+        (valor) => /\S/.test(valor) && Buffer.byteLength(valor, 'utf8') <= 72,
+        'La contraseña debe contener texto y ocupar como máximo 72 bytes',
+      ],
       select: false,
     },
     rol: { type: String, enum: { values: ROLES, message: 'Rol no válido' }, default: 'cajero' },

@@ -21,7 +21,10 @@
     </div>
   }
   @case ('error') {
-    <p class="text-secondary">No se pudo cargar el producto. Intenta de nuevo más tarde.</p>
+    <div class="alert alert-danger" role="alert">
+      No se pudo cargar el producto.
+      <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="reintentar()">Reintentar</button>
+    </div>
   }
   @case ('listo') {
     @if (producto(); as p) {

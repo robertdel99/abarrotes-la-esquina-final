@@ -5,6 +5,11 @@
     <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
     Cargando turno...
   </div>
+} @else if (errorCarga()) {
+  <div class="alert alert-danger" role="alert">
+    No se pudo consultar tu turno.
+    <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="cargarTurno()">Reintentar</button>
+  </div>
 } @else if (turno(); as t) {
   <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
     <span class="badge text-bg-success">Turno abierto</span>

@@ -55,8 +55,8 @@ export class Usuarios implements OnInit {
   enviando: WritableSignal<boolean> = signal(false);
   intentoEnviar: WritableSignal<boolean> = signal(false);
   formulario = inject(FormBuilder).nonNullable.group({
-    nombre: ['', [Validators.required]],
-    apellidos: ['', [Validators.required]],
+    nombre: ['', [Validators.required, Validators.pattern(/\S/)]],
+    apellidos: ['', [Validators.required, Validators.pattern(/\S/)]],
     correo: ['', [Validators.required, Validators.email]],
     contrasena: ['', [Validators.required, Validators.minLength(8)]],
     rol: ['cajero' as Rol, [Validators.required]],
@@ -89,6 +89,7 @@ export class Usuarios implements OnInit {
   }
 
   onGuardarSubmit(): void {
+    if (this.enviando()) return;
     this.intentoEnviar.set(true);
     if (this.formulario.invalid) {
       this.formulario.markAllAsTouched();
@@ -206,7 +207,7 @@ export class Usuarios implements OnInit {
   errorDe(campo: CampoUsuario): string {
     const control = this.formulario.controls[campo];
     if (!control.invalid || !(control.touched || this.intentoEnviar())) return '';
-    if (control.hasError('required')) return MENSAJE_REQUERIDO[campo];
+    if (control.hasError('required') || control.hasError('pattern')) return MENSAJE_REQUERIDO[campo];
     if (control.hasError('email')) return 'El correo no es válido';
     if (control.hasError('minlength')) return 'La contraseña debe tener al menos 8 caracteres';
     return 'Valor no válido';

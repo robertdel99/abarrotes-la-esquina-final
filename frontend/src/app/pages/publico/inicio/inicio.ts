@@ -16,6 +16,7 @@ export class Inicio implements OnInit {
   ofertas: WritableSignal<Producto[]> = signal([]);
   cargandoOfertas: WritableSignal<boolean> = signal(true);
   cargandoTienda: WritableSignal<boolean> = signal(true);
+  errorOfertas = signal(false);
   imagenesRotas: WritableSignal<string[]> = signal([]);
   nombreDe = nombreDe;
 
@@ -38,7 +39,8 @@ export class Inicio implements OnInit {
     return !!p.imagen && !this.imagenesRotas().includes(p._id);
   }
 
-  private cargarTienda(): void {
+  cargarTienda(): void {
+    this.cargandoTienda.set(true);
     this.publico.tienda().subscribe({
       next: (t) => {
         this.tienda.set(t);
@@ -48,13 +50,18 @@ export class Inicio implements OnInit {
     });
   }
 
-  private cargarOfertas(): void {
+  cargarOfertas(): void {
+    this.cargandoOfertas.set(true);
+    this.errorOfertas.set(false);
     this.publico.ofertas().subscribe({
       next: (lista) => {
         this.ofertas.set(lista);
         this.cargandoOfertas.set(false);
       },
-      error: () => this.cargandoOfertas.set(false),
+      error: () => {
+        this.errorOfertas.set(true);
+        this.cargandoOfertas.set(false);
+      },
     });
   }
 }

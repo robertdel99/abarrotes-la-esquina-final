@@ -41,8 +41,8 @@ export class Cuenta implements OnInit {
   });
 
   formDatos = inject(FormBuilder).nonNullable.group({
-    nombre: ['', Validators.required],
-    apellidos: ['', Validators.required],
+    nombre: ['', [Validators.required, Validators.pattern(/\S/)]],
+    apellidos: ['', [Validators.required, Validators.pattern(/\S/)]],
     correo: ['', [Validators.required, Validators.pattern(CORREO_VALIDO)]],
   });
 
@@ -68,6 +68,7 @@ export class Cuenta implements OnInit {
   }
 
   onDatosSubmit(): void {
+    if (this.guardandoDatos()) return;
     if (this.formDatos.invalid) {
       this.formDatos.markAllAsTouched();
       return;
@@ -92,6 +93,7 @@ export class Cuenta implements OnInit {
   }
 
   onContrasenaSubmit(): void {
+    if (this.guardandoContrasena()) return;
     if (this.formContrasena.invalid) {
       this.formContrasena.markAllAsTouched();
       return;

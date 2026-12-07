@@ -17,6 +17,11 @@
       <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
       Cargando ofertas...
     </div>
+  } @else if (errorOfertas()) {
+    <div class="alert alert-danger" role="alert">
+      No se pudieron cargar las ofertas.
+      <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="cargarOfertas()">Reintentar</button>
+    </div>
   } @else if (ofertas().length === 0) {
     <p class="text-secondary">No hay ofertas por el momento.</p>
   } @else {
@@ -92,6 +97,9 @@
       </div>
     </div>
   } @else {
-    <p class="text-secondary">No se pudieron cargar los datos de la tienda.</p>
+    <div class="alert alert-danger" role="alert">
+      No se pudieron cargar los datos de la tienda.
+      <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="cargarTienda()">Reintentar</button>
+    </div>
   }
 </section>

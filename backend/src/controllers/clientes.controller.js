@@ -1,6 +1,6 @@
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
-const { Cliente } = require('../models');
+const { Cliente, Venta } = require('../models');
 
 const CAMPOS_PERMITIDOS = ['nombre', 'apellidos', 'telefono', 'correo'];
 
@@ -45,6 +45,8 @@ const actualizar = asyncHandler(async (req, res) => {
 });
 
 const eliminar = asyncHandler(async (req, res) => {
+  if (await Venta.exists({ cliente: req.params.id }))
+    throw new ApiError(409, 'El cliente tiene ventas registradas; puedes editar sus datos');
   const cliente = await Cliente.findByIdAndDelete(req.params.id);
   if (!cliente) throw new ApiError(404, 'Cliente no encontrado');
   res.json({ mensaje: 'Cliente eliminado' });

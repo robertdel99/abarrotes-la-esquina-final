@@ -16,7 +16,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { forkJoin } from 'rxjs';
+import { finalize, forkJoin } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import {
   ProductoMasVendido,
@@ -66,6 +66,14 @@ function rangoOrdenado(grupo: AbstractControl): ValidationErrors | null {
   return desde && hasta && desde > hasta ? { rangoInvalido: true } : null;
 }
 
+function fechaValida(control: AbstractControl): ValidationErrors | null {
+  const valor = control.value as string;
+  if (!valor) return null;
+  const fecha = new Date(`${valor}T00:00:00.000Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(valor) && !Number.isNaN(fecha.getTime())
+    && fecha.toISOString().slice(0, 10) === valor ? null : { fechaInvalida: true };
+}
+
 @Component({
   selector: 'app-reportes',
   imports: [ReactiveFormsModule, CurrencyPipe, DatePipe, DecimalPipe],
@@ -77,8 +85,8 @@ export class Reportes implements OnInit {
 
   formulario = inject(FormBuilder).nonNullable.group(
     {
-      desde: [aFechaIso(hace(DIAS_POR_DEFECTO)), Validators.required],
-      hasta: [this.hoy, Validators.required],
+      desde: [aFechaIso(hace(DIAS_POR_DEFECTO - 1)), [Validators.required, fechaValida]],
+      hasta: [this.hoy, [Validators.required, fechaValida]],
     },
     { validators: rangoOrdenado },
   );
@@ -120,7 +128,7 @@ export class Reportes implements OnInit {
 
   cargarReportes(): void {
     this.formulario.markAllAsTouched();
-    if (this.formulario.invalid || this.cargando()) return;
+    if (!this.esAdministrador() || this.formulario.invalid || this.cargando()) return;
 
     const rango = this.formulario.getRawValue();
     this.cargando.set(true);
@@ -131,7 +139,7 @@ export class Reportes implements OnInit {
       productos: this.reportes.productosMasVendidos({ ...rango, limite: 10 }),
       categorias: this.reportes.ventasPorCategoria(rango),
     })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.cargando.set(false)))
       .subscribe({
         next: ({ ventas, productos, categorias }) => {
           this.resumen.set(ventas);
@@ -139,11 +147,9 @@ export class Reportes implements OnInit {
           this.categoriasCrudas.set(categorias);
           this.rangoAplicado.set(rango);
           this.cargado.set(true);
-          this.cargando.set(false);
         },
         error: () => {
           this.fallo.set(true);
-          this.cargando.set(false);
         },
       });
   }

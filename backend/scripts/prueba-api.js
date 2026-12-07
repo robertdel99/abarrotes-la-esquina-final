@@ -10,6 +10,7 @@ async function api(metodo, ruta, { body, rol } = {}) {
     method: metodo,
     headers,
     body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(20000),
   });
   let data = null;
   try {
