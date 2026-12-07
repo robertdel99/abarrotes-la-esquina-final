@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 
-const BASE = process.env.API_URL || 'http://localhost:3000';
+const BASE = require('./entorno-pruebas')();
 const tokens = {};
 let verificaciones = 0;
 

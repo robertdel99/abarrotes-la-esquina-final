@@ -38,6 +38,14 @@ function validarOferta(grupo: AbstractControl): ValidationErrors | null {
   return null;
 }
 
+function validarPrecio(control: AbstractControl): ValidationErrors | null {
+  if (control.value === null || control.value === '') return null;
+  const valor = Number(control.value);
+  if (!Number.isFinite(valor) || !Number.isSafeInteger(Math.round(valor * 100)))
+    return { numero: true };
+  return valor === Number(valor.toFixed(2)) ? null : { decimales: true };
+}
+
 function idDe(ref: { _id: string } | string): string {
   return typeof ref === 'object' ? ref._id : ref;
 }
@@ -75,15 +83,15 @@ export class Productos implements OnInit {
       descripcion: '',
       categoria: ['', Validators.required],
       proveedor: ['', Validators.required],
-      precioVenta: [null as number | null, [Validators.required, Validators.min(0)]],
-      precioCompra: [null as number | null, [Validators.required, Validators.min(0)]],
+      precioVenta: [null as number | null, [Validators.required, Validators.min(0), validarPrecio]],
+      precioCompra: [null as number | null, [Validators.required, Validators.min(0), validarPrecio]],
       unidadMedida: ['pieza', [Validators.required, Validators.pattern(/\S/)]],
       existencia: [0, [Validators.required, Validators.min(0)]],
       existenciaMinima: [5, [Validators.required, Validators.min(0)]],
       imagen: '',
       activo: true,
       enOferta: false,
-      precioOferta: [null as number | null, Validators.min(0)],
+      precioOferta: [null as number | null, [Validators.min(0), validarPrecio]],
     },
     { validators: validarOferta },
   );
@@ -116,6 +124,7 @@ export class Productos implements OnInit {
   private notificaciones = inject(NotificacionesService);
   private auth = inject(AuthService);
   private destroyRef = inject(DestroyRef);
+  private numeroConsulta = 0;
 
   ngOnInit(): void {
     this.filtros.valueChanges
@@ -189,16 +198,20 @@ export class Productos implements OnInit {
   }
 
   cargarProductos(): void {
+    const consulta = ++this.numeroConsulta;
     const { buscar, categoria, bajos } = this.filtros.getRawValue();
     this.cargando.set(true);
     this.productosService
       .listar({ buscar: buscar.trim(), categoria, bajos: bajos || undefined })
       .subscribe({
         next: (lista) => {
+          if (consulta !== this.numeroConsulta) return;
           this.productos.set(lista);
           this.cargando.set(false);
         },
-        error: () => this.cargando.set(false),
+        error: () => {
+          if (consulta === this.numeroConsulta) this.cargando.set(false);
+        },
       });
   }
 
@@ -269,6 +282,7 @@ export class Productos implements OnInit {
     if (!c || c.valid || !(c.touched || this.intentoEnviar())) return '';
     if (c.hasError('required') || c.hasError('pattern')) return 'Este campo es obligatorio';
     if (c.hasError('min')) return 'No puede ser negativo';
+    if (c.hasError('decimales')) return 'Usa como máximo dos decimales';
     return 'Valor no válido';
   }
 

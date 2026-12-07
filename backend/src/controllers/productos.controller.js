@@ -46,6 +46,8 @@ const tomarDatos = (body, usuario, esCreacion) => {
       !Number.isSafeInteger(Math.round(numero * 100)) ||
       (campo.startsWith('existencia') && !Number.isSafeInteger(numero))
     ) throw new ApiError(400, `El campo ${campo} debe ser un número válido mayor o igual a cero`);
+    if (campo.startsWith('precio') && numero !== Number(numero.toFixed(2)))
+      throw new ApiError(400, `El campo ${campo} debe tener como máximo dos decimales`);
     datos[campo] = numero;
   }
   return datos;

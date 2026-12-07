@@ -56,6 +56,8 @@ El catálogo acepta `buscar`, `categoria`, `disponibles=true` y `ofertas=true` j
 | PUT | `/api/productos/:id` | auxiliar, administrador |
 | DELETE | `/api/productos/:id` | administrador |
 
+los precios de compra, venta y oferta deben ser importes no negativos con un máximo de dos decimales. las existencias se registran en unidades enteras. al editar, la existencia se cambia desde los movimientos de inventario.
+
 ## `/api/clientes`
 
 | Método | Ruta | Quién puede |
@@ -111,4 +113,4 @@ El catálogo acepta `buscar`, `categoria`, `disponibles=true` y `ofertas=true` j
 | GET | `/api/reportes/productos-mas-vendidos` | administrador |
 | GET | `/api/reportes/ventas-por-categoria` | administrador |
 
-las ventas solo se cancelan mientras su turno está abierto. los reportes reciben desde y hasta en formato aaaa-mm-dd y usan la zona horaria de la tienda.
+las ventas solo se cancelan mientras su turno está abierto. los filtros por fecha de ventas, inventario y reportes reciben desde y hasta en formato aaaa-mm-dd y usan la zona horaria de la tienda, incluyendo el día final completo.

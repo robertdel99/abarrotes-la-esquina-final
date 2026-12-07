@@ -4,7 +4,8 @@
     {
       "label": "MongoDB: iniciar",
       "type": "shell",
-      "command": "./scripts/iniciar-mongo.sh",
+      "command": "docker compose up -d --wait",
+      "options": { "cwd": "${workspaceFolder}" },
       "problemMatcher": []
     },
     {
@@ -40,8 +41,21 @@
       "problemMatcher": []
     },
     {
+      "label": "Verificar entrega completa",
+      "type": "shell",
+      "command": "npm run verificar",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "API y Angular",
+      "dependsOn": ["Backend: npm run dev", "Frontend: npm start"],
+      "problemMatcher": []
+    },
+    {
       "label": "Arrancar todo (Mongo + API + Angular)",
-      "dependsOn": ["MongoDB: iniciar", "Backend: npm run dev", "Frontend: npm start"],
+      "dependsOn": ["MongoDB: iniciar", "API y Angular"],
+      "dependsOrder": "sequence",
       "problemMatcher": []
     }
   ]

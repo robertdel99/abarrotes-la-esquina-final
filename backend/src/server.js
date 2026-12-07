@@ -4,6 +4,7 @@ const app = require('./app');
 const conectarDB = require('./config/db');
 
 const PORT = process.env.PORT || 3000;
+const HOST = process.env.HOST || '127.0.0.1';
 
 if (!process.env.JWT_SECRET) {
   console.error('Falta JWT_SECRET. Ejecuta npm run preparar desde la carpeta del proyecto.');
@@ -12,8 +13,8 @@ if (!process.env.JWT_SECRET) {
 
 conectarDB()
   .then(() => {
-    const servidor = app.listen(PORT, '127.0.0.1', () =>
-      console.log(`Tienda lista en http://127.0.0.1:${PORT}`)
+    const servidor = app.listen(PORT, HOST, () =>
+      console.log(`Tienda lista en http://${HOST}:${PORT}`)
     );
     servidor.on('error', async (err) => {
       console.error('No se pudo iniciar el servidor:', err.message);

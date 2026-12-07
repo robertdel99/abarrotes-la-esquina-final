@@ -1,5 +1,7 @@
 const mongoose = require('mongoose');
 
+const esPrecio = (valor) => Number.isFinite(valor) && valor === Number(valor.toFixed(2));
+
 const productoSchema = new mongoose.Schema(
   {
     codigo: {
@@ -25,13 +27,13 @@ const productoSchema = new mongoose.Schema(
       type: Number,
       required: [true, 'El precio de venta es obligatorio'],
       min: [0, 'El precio no puede ser negativo'],
-      validate: [Number.isFinite, 'El precio debe ser un número finito'],
+      validate: [esPrecio, 'El precio debe ser finito y tener como máximo dos decimales'],
     },
     precioCompra: {
       type: Number,
       required: [true, 'El precio de compra es obligatorio'],
       min: [0, 'El precio no puede ser negativo'],
-      validate: [Number.isFinite, 'El precio debe ser un número finito'],
+      validate: [esPrecio, 'El precio debe ser finito y tener como máximo dos decimales'],
     },
     unidadMedida: { type: String, trim: true, default: 'pieza' },
     existencia: {
@@ -46,7 +48,7 @@ const productoSchema = new mongoose.Schema(
     enOferta: { type: Boolean, default: false },
     precioOferta: {
       type: Number, min: 0, default: null,
-      validate: [(valor) => valor === null || Number.isFinite(valor), 'El precio de oferta debe ser un número finito'],
+      validate: [(valor) => valor === null || esPrecio(valor), 'El precio de oferta debe ser finito y tener como máximo dos decimales'],
     },
     activo: { type: Boolean, default: true },
   },

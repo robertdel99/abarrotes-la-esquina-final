@@ -1,4 +1,4 @@
-const BASE = process.env.API_URL || 'http://localhost:3000';
+const BASE = require('./entorno-pruebas')();
 let pasan = 0,
   fallan = 0;
 

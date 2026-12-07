@@ -17,14 +17,6 @@ function idDe(ref: { _id: string } | string | null | undefined): string | null {
   return ref ? (typeof ref === 'object' ? ref._id : ref) : null;
 }
 
-function inicioDelDia(fecha: string): string {
-  return new Date(`${fecha}T00:00:00`).toISOString();
-}
-
-function finDelDia(fecha: string): string {
-  return new Date(`${fecha}T23:59:59.999`).toISOString();
-}
-
 function rangoValido(grupo: AbstractControl): ValidationErrors | null {
   const { desde, hasta } = grupo.value as { desde: string; hasta: string };
   return desde && hasta && hasta < desde ? { rango: true } : null;
@@ -131,8 +123,8 @@ export class Ventas implements OnInit {
     if (this.filtros.invalid) return;
     const { desde, hasta } = this.filtros.getRawValue();
     const filtro: { turno?: string; desde?: string; hasta?: string } = {};
-    if (desde) filtro.desde = inicioDelDia(desde);
-    if (hasta) filtro.hasta = finDelDia(hasta);
+    if (desde) filtro.desde = desde;
+    if (hasta) filtro.hasta = hasta;
     const turno = this.turnoActual();
     if (this.mostrandoSoloTurno() && turno) filtro.turno = turno._id;
 

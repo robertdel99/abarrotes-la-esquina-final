@@ -27,17 +27,32 @@ const ejecutar = async (controlador, req) => {
   return salida;
 };
 
-test('el producto rechaza existencias fraccionarias y precios infinitos', () => {
-  for (const cambio of [{ existencia: 1.5 }, { existenciaMinima: 2.5 }, { precioVenta: Infinity }, { precioCompra: Infinity }, { precioOferta: Infinity }]) {
+test('el producto rechaza existencias fraccionarias y precios que no se pueden cobrar en centavos', () => {
+  for (const cambio of [{ existencia: 1.5 }, { existenciaMinima: 2.5 }, { precioVenta: Infinity }, { precioCompra: Infinity }, { precioOferta: Infinity }, { precioVenta: 1.005 }, { precioCompra: 0.501 }, { precioOferta: 0.999 }]) {
     const producto = new Producto({ ...datosProducto(), ...cambio });
     assert.ok(producto.validateSync());
   }
+  assert.equal(new Producto({ ...datosProducto(), precioVenta: 0.29, precioCompra: 0.1 }).validateSync(), undefined);
 });
 
 test('la api rechaza cantidades y precios vacíos o booleanos antes de guardar', async () => {
   for (const cambio of [{ precioVenta: '' }, { precioCompra: null }, { existencia: true }, { existenciaMinima: 2.5 }, { enOferta: 'false' }]) {
     await assert.rejects(ejecutar(productos.crear, { body: { ...datosProducto(), ...cambio } }), { status: 400 });
   }
+});
+
+test('no permite crear ni editar precios con fracciones de centavo', async (t) => {
+  const original = new Producto(datosProducto());
+  t.mock.method(Producto, 'findById', async () => original);
+  const crear = t.mock.method(Producto, 'create', async () => { throw new Error('No debe guardar'); });
+  const actualizar = t.mock.method(Producto, 'findByIdAndUpdate', async () => { throw new Error('No debe guardar'); });
+  for (const cambio of [{ precioVenta: 1.005 }, { precioCompra: '0.501' }, { enOferta: true, precioOferta: 0.999 }]) {
+    const error = { status: 400, message: /como máximo dos decimales/ };
+    await assert.rejects(ejecutar(productos.crear, { body: { ...datosProducto(), ...cambio } }), error);
+    await assert.rejects(ejecutar(productos.actualizar, { params: { id: String(original._id) }, body: cambio }), error);
+  }
+  assert.equal(crear.mock.callCount(), 0);
+  assert.equal(actualizar.mock.callCount(), 0);
 });
 
 test('no guarda productos con categoría o proveedor inexistentes', async (t) => {
