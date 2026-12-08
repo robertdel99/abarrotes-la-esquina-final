@@ -1,3 +1,4 @@
+import { MarcaTienda } from '../marca-tienda/marca-tienda';
 import { Component, computed, inject, signal, WritableSignal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
@@ -14,7 +15,7 @@ const MENU: OpcionMenu[] = [
   { ruta: '/ventas', texto: 'Ventas', roles: ['cajero', 'administrador'] },
   { ruta: '/turno', texto: 'Mi turno y corte', roles: ['cajero', 'administrador'] },
   { ruta: '/turnos', texto: 'Historial de cortes', roles: ['administrador'] },
-  { ruta: '/productos', texto: 'Productos', roles: ['auxiliar', 'administrador'] },
+  { ruta: '/productos', texto: 'Productos', roles: ['cajero', 'auxiliar', 'administrador'] },
   { ruta: '/categorias', texto: 'Categorías', roles: ['auxiliar', 'administrador'] },
   { ruta: '/proveedores', texto: 'Proveedores', roles: ['auxiliar', 'administrador'] },
   { ruta: '/inventario', texto: 'Inventario', roles: ['auxiliar', 'administrador'] },
@@ -32,7 +33,7 @@ const NOMBRE_ROL: Record<Rol, string> = {
 
 @Component({
   selector: 'app-layout-sistema',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [MarcaTienda, RouterOutlet, RouterLink, RouterLinkActive],
   templateUrl: './layout-sistema.html',
   styleUrl: './layout-sistema.css',
 })

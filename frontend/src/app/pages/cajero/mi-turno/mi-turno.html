@@ -96,9 +96,21 @@
                   Captura el efectivo contado.
                 } @else if (formCerrar.controls.efectivoContado.hasError('min')) {
                   El efectivo no puede ser negativo.
+                } @else {
+                  Captura un importe válido con un máximo de dos decimales.
                 }
               </div>
             </div>
+          </div>
+          <div class="col-sm-6 col-lg-4">
+            <label for="diferenciaConteo" class="form-label">Diferencia</label>
+            <output id="diferenciaConteo" for="efectivoContado" class="form-control bg-light" aria-live="polite">
+              @if (diferenciaConteo() !== null) {
+                <span [class]="claseDiferencia(diferenciaConteo())">
+                  {{ diferenciaConteo() | currency: 'MXN' : 'symbol-narrow' }} · {{ textoDiferencia(diferenciaConteo()) }}
+                </span>
+              } @else { — }
+            </output>
           </div>
           <div class="col-sm-auto pt-sm-4">
             <button type="submit" class="btn btn-danger mt-sm-2" [disabled]="enviando()">
@@ -112,6 +124,38 @@
       </form>
     </div>
   </div>
+  <section class="card mt-3" aria-labelledby="ventasDelTurno">
+    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h3 id="ventasDelTurno" class="h6 mb-0">Ventas del turno</h3>
+      <a routerLink="/ventas" [queryParams]="{ turno: t._id }">Ver todas las ventas del turno</a>
+    </div>
+    <div class="card-body">
+      @if (errorVentas()) {
+        <div class="alert alert-danger mb-0" role="alert">
+          No se pudieron consultar los tickets.
+          <button type="button" class="btn btn-sm btn-outline-danger" (click)="cargarVentas(t._id)">Reintentar</button>
+        </div>
+      } @else if (ventasRecientes(); as ventas) {
+        @if (ventas.length) {
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+              <caption class="visually-hidden">Últimos tres tickets del turno</caption>
+              <thead><tr><th>Folio</th><th>Hora</th><th>Cliente</th><th class="text-end">Artículos</th><th class="text-end">Total</th></tr></thead>
+              <tbody>
+                @for (v of ventas; track v._id) {
+                  <tr>
+                    <td>{{ v.folio }} @if (v.estado === 'cancelada') { <span class="badge text-bg-secondary">Cancelada</span> }</td>
+                    <td>{{ v.fecha | date: 'HH:mm' }}</td><td>{{ cliente(v) }}</td>
+                    <td class="text-end">{{ articulos(v) }}</td><td class="text-end">{{ v.total | currency: 'MXN' : 'symbol-narrow' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else { <p class="text-secondary mb-0">Todavía no hay ventas en este turno.</p> }
+      } @else { <p class="text-secondary mb-0" role="status">Consultando tickets…</p> }
+    </div>
+  </section>
 } @else if (corte(); as c) {
   <div class="card mb-3">
     <div
@@ -187,6 +231,8 @@
                     Captura el fondo inicial (puede ser 0).
                   } @else if (formAbrir.controls.fondoInicial.hasError('min')) {
                     El fondo no puede ser negativo.
+                  } @else {
+                    Captura un importe válido con un máximo de dos decimales.
                   }
                 </div>
               </div>

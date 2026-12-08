@@ -21,10 +21,12 @@ function ejecutar(comando, args, mensaje) {
   }
 }
 
-ejecutar('docker', ['info', '--format', '{{.ServerVersion}}'],
-  'No se pudo conectar con Docker. Instala Docker Desktop, ábrelo y vuelve a ejecutar npm run verificar.');
-ejecutar('docker', ['compose', 'up', '-d', '--wait'],
-  'No se pudo iniciar MongoDB. Revisa el mensaje de Docker.');
+if (!process.argv.includes('--mongo-iniciado')) {
+  ejecutar('docker', ['info', '--format', '{{.ServerVersion}}'],
+    'Abre Docker Desktop o usa npm run verificar -- --mongo-iniciado si ya tienes un replica set en ejecución.');
+  ejecutar('docker', ['compose', 'up', '-d', '--wait'],
+    'No se pudo iniciar MongoDB. Revisa el mensaje de Docker.');
+}
 
 for (const tarea of ['preparar', 'test', 'prueba']) {
   ejecutar(process.execPath, [npm, 'run', tarea], `Falló la etapa ${tarea}. Revisa el mensaje anterior.`);

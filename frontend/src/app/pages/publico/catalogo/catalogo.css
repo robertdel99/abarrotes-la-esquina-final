@@ -1,3 +1,25 @@
-:host {
-  display: block;
+.encabezado { display: flex; flex-wrap: wrap; gap: .45rem 1.5rem; justify-content: space-between; align-items: baseline; margin: .45rem 0 clamp(1.4rem,3vw,2.4rem); }
+h1 { margin: 0; font: 500 clamp(2.4rem,4.5vw,4rem)/1.05 Georgia, serif; color: var(--bosque); letter-spacing: -.045em; }
+.encabezado a,.restablecer { font-size: .88rem; font-weight: 650; color: var(--hoja); text-underline-offset: .2em; }
+.cuerpo { display: grid; grid-template-columns: minmax(225px, .83fr) minmax(0, 3fr); gap: clamp(1.1rem, 2.7vw, 2.5rem); align-items: start; }
+.filtros { border: 1px solid var(--linea); border-radius: 12px; background: white; padding: clamp(.95rem,1.8vw,1.4rem); }
+.grupo { margin: 1.2rem 0 0; padding-top: 1.15rem; border-top: 1px solid var(--linea); }
+.etiqueta { font-weight: 700; font-size: .9rem; display: block; margin: 0 0 .65rem; color: var(--bosque); float: none; }
+.form-control,.form-select { font-size: .88rem; min-height: 2.55rem; padding-left: .65rem; }
+.boton-buscar { width: 2.55rem; display: grid; place-items: center; background: var(--bosque); border-color: var(--bosque); }
+.lupa { display:block; position: relative; width: 13px; height: 13px; border: 2px solid currentColor; border-radius: 100%; margin: -2px 2px 0 0; }
+.lupa::after { content: ''; width: 7px; height: 2px; position:absolute; right:-6px; bottom:-3px; transform:rotate(46deg); background:currentColor; }
+.form-check { font-size: .9rem; margin-bottom: .45rem; cursor: pointer; }
+.form-check-input:checked { background-color: var(--hoja); border-color: var(--hoja); }
+.restablecer { margin-top: .65rem; border: 0; padding: 0; background: none; text-decoration: underline; }
+.numero { font-size: .85rem; font-weight: 600; color: #526553; margin: 0 0 .7rem; }
+.lista { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(.6rem,1.5vw,1.2rem); }
+.paginacion { display:flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem; font-size: .85rem; margin-top: 1.6rem; }
+@media (max-width: 991px) { .lista { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 767px) {
+  .cuerpo { grid-template-columns: 1fr; }
+  .grupo { margin: .85rem 0 0; padding-top: .8rem; }
+  fieldset.grupo { display: flex; flex-wrap: wrap; gap: .35rem 1.4rem; }
+  fieldset .etiqueta { float: left; margin-bottom: 0; }
+  .form-check { margin-bottom: 0; }
 }

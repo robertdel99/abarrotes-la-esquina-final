@@ -273,6 +273,37 @@ async function revisarAuxiliar(page, usuario, producto) {
   assert.equal(persistido.nombre, 'Producto revisado por auxiliar');
   const recargados = await consultar(page, 'GET', '/api/productos', () => page.reload());
   assert.equal(recargados.find((p) => p._id === producto._id).existencia, 1);
+
+  await page.getByRole('link', { name: 'Mi cuenta', exact: true }).click();
+  await page.getByLabel('Nombre', { exact: true }).fill('Laura');
+  const perfil = await consultar(page, 'PUT', '/api/auth/perfil', () =>
+    page.getByRole('button', { name: 'Guardar', exact: true }).click());
+  assert.equal(perfil.nombre, 'Laura');
+  await page.getByLabel('Contraseña actual', { exact: true }).fill(usuario.contrasena);
+  await page.getByLabel('Nueva contraseña', { exact: true }).fill('OtraClave123');
+  await page.getByLabel('Confirmar nueva contraseña', { exact: true }).fill('OtraClave123');
+  await consultar(page, 'PUT', '/api/auth/perfil', () =>
+    page.getByRole('button', { name: 'Cambiar contraseña', exact: true }).click());
+  await iniciarSesion(page, usuario.correo, 'OtraClave123', ['/api/productos']);
+
+  const admin = await page.request.post('/api/auth/login', {
+    data: { correo: 'admin@laesquina.com', contrasena: 'Admin1234' },
+  });
+  const adminHeaders = { Authorization: `Bearer ${(await admin.json()).token}` };
+  const cambioRol = await page.request.put(`/api/usuarios/${usuario._id}`, {
+    headers: adminHeaders, data: { rol: 'cajero' },
+  });
+  assert.equal(cambioRol.status(), 200);
+  await page.goto('/inventario');
+  await page.waitForURL('**/punto-de-venta');
+  await page.getByRole('link', { name: 'Mi turno y corte', exact: true }).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Inventario', exact: true }).count(), 0);
+  const baja = await page.request.put(`/api/usuarios/${usuario._id}`, {
+    headers: adminHeaders, data: { activo: false },
+  });
+  assert.equal(baja.status(), 200);
+  await page.getByRole('link', { name: 'Mi cuenta', exact: true }).click();
+  await page.waitForURL((url) => url.pathname === '/login' && url.searchParams.get('volverA') === '/cuenta');
 }
 
 async function main() {
@@ -337,6 +368,14 @@ async function main() {
     await page.getByText('Necesitas abrir tu turno para vender.', { exact: true }).waitFor();
     assert.equal(await page.getByRole('link', { name: 'Usuarios', exact: true }).count(), 0);
     assert.equal(await page.getByRole('link', { name: 'Reportes', exact: true }).count(), 0);
+
+    const catalogoInterno = await consultar(page, 'GET', '/api/productos', () =>
+      page.getByRole('link', { name: 'Productos', exact: true }).click());
+    assert.ok(catalogoInterno.some((producto) => producto.codigo === 'A-1001'));
+    await page.getByRole('cell', { name: 'A-1001', exact: true }).waitFor();
+    for (const nombre of ['Nuevo producto', 'Editar', 'Eliminar']) {
+      assert.equal(await page.getByRole('button', { name: nombre, exact: true }).count(), 0);
+    }
 
     await consultar(page, 'GET', '/api/turnos/actual', () =>
       page.getByRole('link', { name: 'Mi turno y corte', exact: true }).click());

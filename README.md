@@ -1,39 +1,63 @@
-abarrotes la esquina
+# Abarrotes La Esquina
 
-proyecto de roberto francisco delgado flores para aplicaciones web escalables.
+Punto de venta de Roberto Francisco Delgado Flores para la materia Aplicaciones Web Escalables. El catálogo es público. El personal registra las compras de mostrador, los movimientos de inventario y los cortes de caja en el área privada.
 
-la tienda tiene catálogo público, ofertas, usuarios, productos, categorías, proveedores, clientes, inventario, ventas, turnos y reportes. cada empleado entra a las opciones de su rol.
+## Abrir la tienda
 
-para abrirlo en mac o windows necesitas node.js 24 y docker desktop. descarga el zip desde code, descomprímelo y abre esa carpeta en visual studio code. abre docker y espera a que esté listo. en windows usa la terminal símbolo del sistema. dentro de la carpeta donde está este readme, ejecuta cada línea por separado:
+Se necesita Node.js 24. Desde la carpeta de este README, con Docker Desktop en ejecución en Windows o macOS, o Docker Engine con Compose en Linux, ejecuta lo siguiente.
 
+```sh
 docker compose up -d --wait
-
 npm run preparar
-
 npm run datos
-
 npm start
+```
 
-abre http://127.0.0.1:3000 y deja la terminal abierta. la primera preparación necesita internet. los datos de ejemplo solo se cargan si la base está vacía; repetir el comando conserva lo que ya guardaste.
+Abre [la tienda](http://127.0.0.1:3000) y mantén la terminal abierta. La preparación instala dependencias, crea una clave JWT local y compila Angular. La carga inicial crea 12 productos, 5 categorías, 3 proveedores, 3 clientes y 3 cuentas cuando la base está vacía. Si ya tiene datos, los conserva.
 
-puedes entrar con estas cuentas de ejemplo. respeta las mayúsculas de las contraseñas:
+En los siguientes arranques basta con `docker compose up -d --wait` y `npm start`. Para detener la aplicación presiona Ctrl+C y ejecuta `docker compose down`. El volumen conserva los datos.
 
-administrador: admin@laesquina.com / Admin1234
+### Con MongoDB instalado en macOS o Linux
 
-cajero: cajero@laesquina.com / Cajero1234
+Si tienes el ejecutable `mongod` de MongoDB Community 8 en el PATH o en `.local/mongodb/bin/`, puedes utilizar el arranque local. Esta opción inicia un replica set en el puerto 27018, con sus datos en `.local/datos-mongo/`. Docker Compose usa su propio volumen y el mismo puerto. Elige una modalidad para cada instalación.
 
-auxiliar: auxiliar@laesquina.com / Auxiliar1234
+```sh
+npm run preparar
+npm run local
+```
 
-para probar una venta, entra como cajero, abre turno con un fondo de caja, agrega un producto y cobra. revisa el ticket y después cierra el turno. el administrador puede consultar el reporte y el corte.
+Para volver a abrir la tienda, ejecuta `npm run local`. Para cerrarla, presiona Ctrl+C y ejecuta `npm run mongo:detener`.
 
-para volver a abrirlo, inicia docker, ejecuta docker compose up -d --wait y luego npm start. para detenerlo usa ctrl+c y docker compose down. los datos permanecen guardados.
+## Cuentas de demostración
 
-npm test ejecuta las pruebas de componentes y validaciones. npm run prueba revisa la api con una base separada llamada abarrotes_pruebas, que se vacía al terminar.
+| Rol | Correo | Contraseña |
+| --- | --- | --- |
+| Administrador | admin@laesquina.com | Admin1234 |
+| Cajero | cajero@laesquina.com | Cajero1234 |
+| Auxiliar | auxiliar@laesquina.com | Auxiliar1234 |
 
-para verificar toda la entrega en tu computadora, abre docker desktop y ejecuta:
+## Probar una venta y un corte
 
-npm run verificar
+1. Entra como cajero, abre **Mi turno y corte** y registra un fondo de $100.
+2. En **Punto de venta**, busca `A-1001` y agrega un aceite. Con los datos iniciales cuesta $35 en oferta. Puedes elegir un cliente o vender al público general.
+3. Registra un pago de $50 y pulsa **Cobrar**. El ticket muestra un cambio de $15 y la existencia del aceite baja de 24 a 23.
+4. Abre **Mi turno y corte**. Si fue la única venta, el efectivo esperado es $135. Al contar esa cantidad y cerrar, la diferencia es $0.
+5. Entra como administrador y revisa **Historial de cortes** y **Reportes**. Para ensayar una cancelación, hazla desde **Ventas** antes de cerrar el turno. La cancelación devuelve el producto al inventario y ajusta el corte.
 
-ese comando prepara el proyecto, compila, ejecuta las pruebas de componentes y api, comprueba operaciones simultáneas y recorre el navegador como público, cajero, administrador y auxiliar. la primera vez necesita internet para instalar las dependencias y chromium. termina con el mensaje "verificación completa" si todo pasa. usa únicamente abarrotes_pruebas y conserva los datos de la tienda.
+## Verificar la entrega
 
-si se aloja en un servidor o contenedor, host se puede configurar con la variable HOST, por ejemplo HOST=0.0.0.0. también se configuran PORT, MONGODB_URI y JWT_SECRET según el servidor. el arranque local usa 127.0.0.1.
+| Comando | Alcance |
+| --- | --- |
+| `npm run build` | Genera la aplicación de producción que sirve Express. |
+| `npm test` | Ejecuta las pruebas del backend y de los componentes Angular. |
+| `npm run prueba` | Prueba la API y las operaciones concurrentes con MongoDB en ejecución. |
+| `npm run verificar` | Inicia MongoDB con Docker, prepara una instalación, ejecuta las pruebas anteriores y recorre la aplicación con Chromium. |
+| `npm run verificar -- --mongo-iniciado` | Ejecuta la misma verificación usando un replica set que ya está en marcha. |
+
+La primera preparación y la instalación de Chromium necesitan internet. La suite de integración prepara y limpia la base exclusiva `abarrotes_pruebas`. Las capturas del recorrido se guardan en `.local/evidencias/`.
+
+## Documentación
+
+Los requisitos, roles, modelos y reglas de operación se resumen en [la correspondencia con la propuesta](docs/estado-del-proyecto.md). Las rutas, permisos y filtros se describen en [la referencia de la API](docs/api.md).
+
+Puedes configurar `HOST`, `PORT`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRA` y `ZONA_HORARIA` mediante el entorno o `backend/.env`. La configuración local usa `127.0.0.1` y la zona horaria de Ciudad de México. Las ventas usan transacciones y requieren MongoDB con replica set o un clúster fragmentado.

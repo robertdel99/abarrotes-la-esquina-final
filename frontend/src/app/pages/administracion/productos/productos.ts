@@ -21,6 +21,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { debounceTime } from 'rxjs';
 import { Categoria, Producto, Proveedor } from '../../../interfaces';
 import { nombreDe } from '../../../utils/nombre-de';
+import { validarEntero } from '../../../utils/validar-entero';
 import { AuthService } from '../../../services/auth.service';
 import { DatosProducto, ProductosService } from '../../../services/productos.service';
 import { CategoriasService } from '../../../services/categorias.service';
@@ -86,12 +87,12 @@ export class Productos implements OnInit {
       precioVenta: [null as number | null, [Validators.required, Validators.min(0), validarPrecio]],
       precioCompra: [null as number | null, [Validators.required, Validators.min(0), validarPrecio]],
       unidadMedida: ['pieza', [Validators.required, Validators.pattern(/\S/)]],
-      existencia: [0, [Validators.required, Validators.min(0)]],
-      existenciaMinima: [5, [Validators.required, Validators.min(0)]],
+      existencia: [0, [Validators.required, Validators.min(0), validarEntero]],
+      existenciaMinima: [5, [Validators.required, Validators.min(0), validarEntero]],
       imagen: '',
       activo: true,
       enOferta: false,
-      precioOferta: [null as number | null, [Validators.min(0), validarPrecio]],
+      precioOferta: null as number | null,
     },
     { validators: validarOferta },
   );
@@ -113,10 +114,11 @@ export class Productos implements OnInit {
   mensajeEliminar = computed(() => {
     const p = this.aEliminar();
     return p
-      ? `¿Eliminar "${p.nombre}" (${p.codigo})? Si tiene ventas registradas sólo se marcará como inactivo.`
+      ? `¿Eliminar "${p.nombre}" (${p.codigo})? Si tiene ventas o movimientos de inventario, quedará inactivo para conservar su historial.`
       : '';
   });
   esAdmin = computed(() => this.auth.tieneRol('administrador'));
+  puedeEditar = computed(() => this.auth.tieneRol('auxiliar', 'administrador'));
 
   private productosService = inject(ProductosService);
   private categoriasService = inject(CategoriasService);
@@ -127,12 +129,18 @@ export class Productos implements OnInit {
   private numeroConsulta = 0;
 
   ngOnInit(): void {
+    this.form.controls.enOferta.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((activa) => {
+      const precio = this.form.controls.precioOferta;
+      precio.setValidators(activa ? [Validators.min(0), validarPrecio] : []);
+      precio.updateValueAndValidity({ emitEvent: false });
+    });
     this.filtros.valueChanges
       .pipe(debounceTime(300), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.cargarProductos());
     this.cargarProductos();
     this.categoriasService.listar().subscribe({ next: (lista) => this.categorias.set(lista), error: () => {} });
-    this.proveedoresService.listar().subscribe({ next: (lista) => this.proveedores.set(lista), error: () => {} });
+    if (this.puedeEditar())
+      this.proveedoresService.listar().subscribe({ next: (lista) => this.proveedores.set(lista), error: () => {} });
   }
 
   onBuscarSubmit(): void {
@@ -144,6 +152,7 @@ export class Productos implements OnInit {
   }
 
   onNuevoClick(): void {
+    if (!this.puedeEditar()) return;
     this.editando.set(null);
     this.form.reset();
     this.intentoEnviar.set(false);
@@ -151,6 +160,7 @@ export class Productos implements OnInit {
   }
 
   onEditarClick(p: Producto): void {
+    if (!this.puedeEditar()) return;
     this.editando.set(p);
     this.form.reset({
       codigo: p.codigo,
@@ -216,7 +226,7 @@ export class Productos implements OnInit {
   }
 
   guardarProducto(): void {
-    if (this.guardando()) return;
+    if (this.guardando() || !this.puedeEditar()) return;
     this.intentoEnviar.set(true);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -282,6 +292,7 @@ export class Productos implements OnInit {
     if (!c || c.valid || !(c.touched || this.intentoEnviar())) return '';
     if (c.hasError('required') || c.hasError('pattern')) return 'Este campo es obligatorio';
     if (c.hasError('min')) return 'No puede ser negativo';
+    if (c.hasError('entero')) return 'Indica una cantidad entera de unidades';
     if (c.hasError('decimales')) return 'Usa como máximo dos decimales';
     return 'Valor no válido';
   }

@@ -1,3 +1,23 @@
-:host {
-  display: block;
+.volver { display: inline-block; font-size: .88rem; font-weight: 650; color: var(--hoja); text-underline-offset: .2em; margin-bottom: 1.5rem; }
+.ficha { display: grid; grid-template-columns: 1fr 1.1fr; align-items: stretch; border: 1px solid var(--linea); border-radius: 16px; overflow: hidden; background: white; }
+.foto { display: grid; place-items: center; background: #f2ede5; }
+.foto img { width: 100%; max-height: 480px; object-fit: contain; }
+.datos { padding: clamp(1.5rem,4vw,4rem); align-self: center; min-width: 0; }
+h1 { font: 600 clamp(2rem,4vw,3.5rem)/1.05 Georgia, serif; letter-spacing: -.045em; color: var(--bosque); overflow-wrap: anywhere; }
+.categoria { color: var(--hoja); font-size: .88rem; font-weight: 700; margin-bottom: .4rem; }
+.precios { display: flex; align-items: baseline; flex-wrap: wrap; gap: .65rem; color: var(--bosque); margin: 1.4rem 0 .4rem; }
+.precios strong { font-size: 1.85rem; }
+.precios del { color: #637064; }
+.oferta { font-weight: 700; padding: .15rem .6rem; font-size: .78rem; border-radius: 5rem; background: #f8dc90; color: #594012; }
+.estado { color: #386b4a; display: flex; align-items: center; gap: .4rem; font-size: .92rem; }
+.estado::before { content: ''; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; }
+.agotado { color: #687067; }
+.descripcion { margin: 1.15rem 0 0; overflow-wrap: anywhere; }
+dl { margin: 1.3rem 0 0; padding-top: 1.1rem; border-top: 1px solid var(--linea); display: flex; gap: 2rem; flex-wrap: wrap; }
+dt { font-size: .8rem; color: #59695c; font-weight: 550; }
+dd { margin: .15rem 0 0; }
+@media (max-width: 767px) {
+  .ficha { grid-template-columns: 1fr; }
+  .foto { min-height: 10rem; }
+  .foto img { max-height: 275px; }
 }

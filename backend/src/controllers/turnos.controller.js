@@ -1,15 +1,10 @@
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const transaccion = require('../utils/transaccion');
+const leerEfectivo = require('../utils/efectivo');
 const { Turno } = require('../models');
 
 const POPULATE_USUARIO = ['usuario', 'nombre apellidos'];
-
-const aMonto = (valor) => {
-  if (typeof valor !== 'number' && (typeof valor !== 'string' || valor.trim() === '')) return null;
-  const n = Number(valor);
-  return Number.isFinite(n) && n >= 0 && Number.isSafeInteger(Math.round(n * 100)) ? Math.round(n * 100) / 100 : null;
-};
 
 const redondear = (n) => Math.round(n * 100) / 100;
 
@@ -34,9 +29,9 @@ const actual = asyncHandler(async (req, res) => {
 });
 
 const abrir = asyncHandler(async (req, res) => {
-  const fondoInicial = aMonto(req.body.fondoInicial);
+  const fondoInicial = leerEfectivo(req.body.fondoInicial);
   if (fondoInicial === null)
-    throw new ApiError(400, 'El fondo inicial debe ser un número mayor o igual a cero');
+    throw new ApiError(400, 'El fondo inicial debe ser un importe mayor o igual a cero con un máximo de dos decimales');
 
   const abierto = await Turno.exists({ usuario: req.usuario._id, estado: 'abierto' });
   if (abierto) throw new ApiError(409, 'Ya tienes un turno abierto; ciérralo antes de abrir otro');
@@ -47,9 +42,9 @@ const abrir = asyncHandler(async (req, res) => {
 });
 
 const cerrar = asyncHandler(async (req, res) => {
-  const efectivoContado = aMonto(req.body.efectivoContado);
+  const efectivoContado = leerEfectivo(req.body.efectivoContado);
   if (efectivoContado === null)
-    throw new ApiError(400, 'El efectivo contado debe ser un número mayor o igual a cero');
+    throw new ApiError(400, 'El efectivo contado debe ser un importe mayor o igual a cero con un máximo de dos decimales');
 
   const turnoId = await transaccion(async (session) => {
     const turno = await Turno.findById(req.params.id).session(session);

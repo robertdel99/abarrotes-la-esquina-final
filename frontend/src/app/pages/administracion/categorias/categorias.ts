@@ -1,4 +1,4 @@
-import { Component, OnInit, WritableSignal, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, WritableSignal, computed, inject, signal, viewChild } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { CategoriasService } from '../../../services/categorias.service';
@@ -14,6 +14,7 @@ import { Categoria } from '../../../interfaces';
   styleUrl: './categorias.css',
 })
 export class Categorias implements OnInit {
+  private campoNombre = viewChild<ElementRef<HTMLInputElement>>('campoNombre');
   categorias: WritableSignal<Categoria[]> = signal([]);
   cargando: WritableSignal<boolean> = signal(false);
   guardando: WritableSignal<boolean> = signal(false);
@@ -50,6 +51,7 @@ export class Categorias implements OnInit {
 
   onNuevaClick(): void {
     this.limpiarFormulario();
+    this.campoNombre()?.nativeElement.focus();
   }
 
   onEditarClick(categoria: Categoria): void {
@@ -59,6 +61,7 @@ export class Categorias implements OnInit {
       descripcion: categoria.descripcion ?? '',
       activa: categoria.activa,
     });
+    this.campoNombre()?.nativeElement.focus();
   }
 
   onSubmit(): void {

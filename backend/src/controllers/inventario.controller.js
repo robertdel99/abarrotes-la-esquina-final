@@ -13,7 +13,7 @@ const POPULATE_MOVIMIENTO = [
 ];
 
 const listarMovimientos = asyncHandler(async (req, res) => {
-  const { producto, tipo, venta, desde, hasta, limite } = req.query;
+  const { producto, tipo, venta, desde, hasta, limite, pagina } = req.query;
 
   const filtro = {};
   if (producto) filtro.producto = producto;
@@ -31,11 +31,20 @@ const listarMovimientos = asyncHandler(async (req, res) => {
     maximo = Math.min(n, 1000);
   }
 
-  const movimientos = await MovimientoInventario.find(filtro)
-    .sort({ fecha: -1 })
+  const consulta = MovimientoInventario.find(filtro)
+    .sort({ fecha: -1, _id: -1 })
     .limit(maximo)
     .populate(POPULATE_MOVIMIENTO);
-  res.json(movimientos);
+  if (pagina === undefined) return res.json(await consulta);
+
+  const solicitada = Number(pagina);
+  if (typeof pagina !== 'string' || !/^\d+$/.test(pagina) || !Number.isSafeInteger(solicitada) || solicitada < 1)
+    throw new ApiError(400, 'La página debe ser un entero positivo');
+  const total = await MovimientoInventario.countDocuments(filtro);
+  const paginas = Math.max(1, Math.ceil(total / maximo));
+  const actual = Math.min(solicitada, paginas);
+  const movimientos = await consulta.skip((actual - 1) * maximo);
+  res.json({ movimientos, pagina: actual, paginas, total });
 });
 
 const registrarMovimiento = asyncHandler(async (req, res) => {
@@ -46,10 +55,15 @@ const registrarMovimiento = asyncHandler(async (req, res) => {
   const unidades = Number(cantidad);
   if ((typeof cantidad !== 'number' && typeof cantidad !== 'string') || !Number.isSafeInteger(unidades) || unidades <= 0)
     throw new ApiError(400, 'La cantidad debe ser un número entero mayor que cero');
+  if (motivo != null && (typeof motivo !== 'string' || motivo.trim().length > 200))
+    throw new ApiError(400, 'El motivo debe ser texto de hasta 200 caracteres');
+  if (tipo !== 'entrada' && !motivo?.trim())
+    throw new ApiError(400, 'El motivo es obligatorio para salidas y mermas');
 
   const movimientoId = await transaccion(async (session) => {
     const producto = await Producto.findById(productoId).session(session);
     if (!producto) throw new ApiError(404, 'Producto no encontrado');
+    if (!producto.activo) throw new ApiError(409, 'El producto está inactivo');
     let proveedorId = null;
     if (tipo === 'entrada' && proveedor) {
       if (!(await Proveedor.exists({ _id: proveedor, activo: true }).session(session)))

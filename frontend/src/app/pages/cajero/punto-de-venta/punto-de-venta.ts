@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -16,10 +17,10 @@ import { AuthService } from '../../../services/auth.service';
 import { TurnosService } from '../../../services/turnos.service';
 import { ProductosService } from '../../../services/productos.service';
 import { ClientesService } from '../../../services/clientes.service';
-import { VentasService } from '../../../services/ventas.service';
+import { NuevaVenta, VentasService } from '../../../services/ventas.service';
 import { NotificacionesService } from '../../../services/notificaciones.service';
 import { Confirmar } from '../../../components/confirmar/confirmar';
-import { redondear } from '../../../utils/redondear';
+import { redondear, validarEfectivo } from '../../../utils/redondear';
 
 interface RenglonTicket {
   producto: string;
@@ -70,14 +71,15 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
   formCliente = inject(FormBuilder).nonNullable.group({
     nombre: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(80)]],
     apellidos: ['', [Validators.maxLength(80)]],
-    telefono: ['', [Validators.pattern(/^[0-9 ()+-]{7,15}$/)]],
+    telefono: ['', [Validators.pattern(/^(?:[ ()+\-]*\d){7,15}[ ()+\-]*$/)]],
+    correo: ['', [Validators.email]],
   });
 
-  pagoControl = new FormControl<number | null>(null);
+  pagoControl = new FormControl<number | null>(null, validarEfectivo);
   pagoRecibido = toSignal(this.pagoControl.valueChanges, { initialValue: this.pagoControl.value });
   cambio = computed(() => {
     const pago = this.pagoRecibido();
-    return pago === null || !Number.isFinite(pago) ? null : redondear(pago - this.total());
+    return pago === null || this.pagoControl.invalid ? null : redondear(pago - this.total());
   });
   pagoInsuficiente = computed(() => {
     const c = this.cambio();
@@ -85,6 +87,7 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
   });
   faltante = computed(() => Math.abs(this.cambio() ?? 0));
   cobrando: WritableSignal<boolean> = signal(false);
+  cobroPendiente = signal<NuevaVenta | null>(null);
   puedeCobrar = computed(
     () =>
       this.hayTurno() &&
@@ -92,6 +95,8 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
       this.cambio() !== null &&
       !this.pagoInsuficiente() &&
       !this.cobrando() &&
+      !this.cobroPendiente() &&
+      !this.guardandoCliente() &&
       !this.ventaRegistrada(),
   );
 
@@ -108,8 +113,17 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
   private clientes = inject(ClientesService);
   private ventas = inject(VentasService);
   private notificaciones = inject(NotificacionesService);
+  private claveGuardado?: string;
 
   ngOnInit(): void {
+    const usuario = this.auth.usuario();
+    if (usuario) {
+      this.claveGuardado = `ale_cobro_${usuario._id}`;
+      try {
+        const guardado = JSON.parse(sessionStorage.getItem(this.claveGuardado) ?? 'null');
+        if (guardado?.claveCobro && Array.isArray(guardado.renglones)) this.cobroPendiente.set(guardado);
+      } catch {}
+    }
     this.cargarTurno();
   }
 
@@ -260,6 +274,7 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
         nombre: datos.nombre.trim(),
         apellidos: datos.apellidos.trim(),
         telefono: datos.telefono.trim(),
+        correo: datos.correo.trim(),
       })
       .subscribe({
         next: (c) => {
@@ -320,34 +335,69 @@ export class PuntoDeVenta implements OnInit, OnDestroy {
   }
 
   cobrar(): void {
-    if (!this.puedeCobrar()) return;
+    const turno = this.turno();
+    if (!this.puedeCobrar() || !turno) return;
+    const clave = crypto.getRandomValues(new Uint8Array(16));
+    const cobro: NuevaVenta = {
+      claveCobro: Array.from(clave, byte => byte.toString(16).padStart(2, '0')).join(''),
+      turno: turno._id,
+      cliente: this.cliente()?._id ?? null,
+      renglones: this.renglones().map(r => ({
+        producto: r.producto, cantidad: r.cantidad, precioEsperado: r.precioUnitario,
+      })),
+      pagoRecibido: this.pagoRecibido() ?? 0,
+    };
+    this.guardarPendiente(cobro);
+    this.enviarCobro(cobro, false);
+  }
+
+  reintentarCobro(): void {
+    const cobro = this.cobroPendiente();
+    if (cobro && !this.cobrando()) this.enviarCobro(cobro, true);
+  }
+
+  private guardarPendiente(cobro: NuevaVenta | null): void {
+    this.cobroPendiente.set(cobro);
+    if (!this.claveGuardado) return;
+    try {
+      if (cobro) sessionStorage.setItem(this.claveGuardado, JSON.stringify(cobro));
+      else sessionStorage.removeItem(this.claveGuardado);
+    } catch {}
+  }
+
+  private enviarCobro(cobro: NuevaVenta, reintento: boolean): void {
     this.cobrando.set(true);
-    this.ventas
-      .registrar({
-        cliente: this.cliente()?._id ?? null,
-        renglones: this.renglones().map((r) => ({ producto: r.producto, cantidad: r.cantidad })),
-        pagoRecibido: this.pagoRecibido() ?? 0,
-      })
-      .subscribe({
-        next: (venta) => {
-          this.cobrando.set(false);
-          this.ventaRegistrada.set(venta);
-          this.turno.update(
-            (t) =>
-              t && {
-                ...t,
-                totalVendido: redondear(t.totalVendido + venta.total),
-                numeroTickets: t.numeroTickets + 1,
-              },
-          );
-          this.notificaciones.exito(`Venta ${venta.folio} registrada`);
+    this.ventas.registrar(cobro).subscribe({
+      next: (venta) => {
+        this.guardarPendiente(null);
+        this.cobrando.set(false);
+        this.ventaRegistrada.set(venta);
+        if (venta.estado === 'cancelada') this.notificaciones.info(`La venta ${venta.folio} está cancelada`);
+        else this.notificaciones.exito(`Venta ${venta.folio} registrada`);
+        if (reintento) {
+          this.cargarTurno();
+        } else {
+          this.turno.update(t => t && {
+            ...t, totalVendido: redondear(t.totalVendido + venta.total), numeroTickets: t.numeroTickets + 1,
+          });
           this.buscar();
-        },
-        error: () => {
-          this.cobrando.set(false);
-          this.buscar();
-        },
-      });
+        }
+      },
+      error: (error: HttpErrorResponse) => {
+        this.cobrando.set(false);
+        if (!error.status || error.status >= 500 || [401, 408, 429].includes(error.status)) return;
+        this.guardarPendiente(null);
+        const precios: { producto: string; precioUnitario: number }[] = error.error?.preciosActualizados ?? [];
+        if (precios.length) {
+          const actuales = new Map(precios.map(p => [p.producto, p.precioUnitario]));
+          this.renglones.update(lista => lista.map(r => conCantidad({
+            ...r, precioUnitario: actuales.get(r.producto) ?? r.precioUnitario,
+          }, r.cantidad)));
+          this.avisoTicket.set('El precio cambió. Revisa el nuevo total antes de cobrar.');
+        }
+        this.buscar();
+      },
+    });
   }
 
   precioDe(p: Producto): number {

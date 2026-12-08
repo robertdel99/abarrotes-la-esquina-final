@@ -1,105 +1,31 @@
-<section class="text-center py-4 mb-4">
-  <h1 class="h2 text-primary mb-2">{{ tienda()?.nombre ?? 'Abarrotes La Esquina' }}</h1>
-  <p class="text-secondary mb-3">Lo que necesitas para tu casa, a la vuelta de la esquina.</p>
-  <a routerLink="/catalogo" class="btn btn-primary">Ver catálogo</a>
+<section class="portada" aria-labelledby="nombre-tienda">
+  <div class="portada-datos">
+    <h1 id="nombre-tienda">{{ tienda()?.nombre ?? 'Abarrotes La Esquina' }}</h1>
+    @if (tienda(); as t) { <p>{{ t.direccion }}</p> }
+    <a routerLink="/catalogo" class="ver-catalogo">Ver catálogo <span aria-hidden="true">→</span></a>
+  </div>
+  <img src="/imagenes/despensa.webp" alt="Especias, semillas y leguminosas en el Mercado República de San Luis Potosí" fetchpriority="high" width="1120" height="747">
 </section>
-
-<section class="mb-5">
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="h4 mb-0">Ofertas de la semana</h2>
+<section aria-labelledby="ofertas-semana">
+  <div class="titulo-seccion">
+    <h2 id="ofertas-semana">Ofertas de la semana</h2>
     @if (ofertas().length > 0) {
-      <a routerLink="/catalogo" [queryParams]="{ ofertas: true }" class="small">Ver todas</a>
+      <a routerLink="/catalogo" [queryParams]="{ ofertas: true }">Ver todas <span aria-hidden="true">→</span></a>
     }
   </div>
-
   @if (cargandoOfertas()) {
-    <div class="d-flex align-items-center gap-2 text-secondary">
-      <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-      Cargando ofertas...
-    </div>
+    <div role="status">Cargando ofertas…</div>
   } @else if (errorOfertas()) {
-    <div class="alert alert-danger" role="alert">
-      No se pudieron cargar las ofertas.
+    <div class="alert alert-danger" role="alert">No se pudieron cargar las ofertas.
       <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="cargarOfertas()">Reintentar</button>
     </div>
   } @else if (ofertas().length === 0) {
     <p class="text-secondary">No hay ofertas por el momento.</p>
   } @else {
-    <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3">
+    <div class="lista-ofertas">
       @for (p of ofertas(); track p._id) {
-        <div class="col">
-          <div class="card h-100 tarjeta-producto">
-            @if (tieneImagen(p)) {
-              <img
-                [src]="p.imagen"
-                [alt]="p.nombre"
-                class="card-img-top"
-                (error)="onImagenError(p._id)"
-              />
-            } @else {
-              <div
-                class="sin-imagen card-img-top d-flex align-items-center justify-content-center text-secondary small"
-              >
-                Sin imagen
-              </div>
-            }
-            <div class="card-body d-flex flex-column">
-              <h3 class="h6 mb-1">
-                <a
-                  [routerLink]="['/catalogo', p._id]"
-                  class="stretched-link text-reset text-decoration-none"
-                  >{{ p.nombre }}</a
-                >
-              </h3>
-              <p class="small text-secondary mb-2">{{ nombreDe(p.categoria) }}</p>
-              <div class="mt-auto">
-                <span class="text-decoration-line-through text-secondary small me-1">{{
-                  p.precioVenta | currency: 'MXN' : 'symbol-narrow'
-                }}</span>
-                <span class="fw-semibold text-primary">{{
-                  p.precioOferta | currency: 'MXN' : 'symbol-narrow'
-                }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
+        <app-tarjeta-producto [producto]="p" [desdeOfertas]="true" />
       }
-    </div>
-  }
-</section>
-
-<section class="mb-4">
-  <h2 class="h4 mb-3">Visítanos</h2>
-  @if (cargandoTienda()) {
-    <div class="d-flex align-items-center gap-2 text-secondary">
-      <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-      Cargando datos de la tienda...
-    </div>
-  } @else if (tienda(); as t) {
-    <div class="card">
-      <div class="card-body">
-        <div class="row g-3">
-          <div class="col-12 col-md-4">
-            <p class="small text-secondary mb-1">Dirección</p>
-            <p class="mb-0">{{ t.direccion }}</p>
-          </div>
-          <div class="col-12 col-md-4">
-            <p class="small text-secondary mb-1">Teléfono</p>
-            <p class="mb-0">
-              <a [href]="enlaceTelefono(t.telefono)">{{ t.telefono }}</a>
-            </p>
-          </div>
-          <div class="col-12 col-md-4">
-            <p class="small text-secondary mb-1">Horarios</p>
-            <p class="mb-0">{{ t.horarios }}</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  } @else {
-    <div class="alert alert-danger" role="alert">
-      No se pudieron cargar los datos de la tienda.
-      <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="cargarTienda()">Reintentar</button>
     </div>
   }
 </section>

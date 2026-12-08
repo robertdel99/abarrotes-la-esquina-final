@@ -1,66 +1,64 @@
-<div class="row justify-content-center">
-  <div class="col-md-5">
-    <div class="card shadow-sm">
-      <div class="card-body p-4">
-        <h2 class="h4 mb-1">Iniciar sesión</h2>
-        <p class="text-secondary small mb-4">Acceso para el personal de la tienda</p>
+<div class="personal">
+  <div class="card shadow-sm">
+    <div class="card-body">
+      <h1 class="mb-2">Iniciar sesión</h1>
+      <p class="text-secondary small mb-4">Acceso para el personal de la tienda</p>
 
-        @if (error(); as mensaje) {
-          <div class="alert alert-danger py-2" role="alert">{{ mensaje }}</div>
-        }
+      @if (error(); as mensaje) {
+        <div class="alert alert-danger py-2" role="alert">{{ mensaje }}</div>
+      }
 
-        <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
-          <div class="mb-3">
-            <label for="correo" class="form-label">Correo</label>
-            <input
-              id="correo"
-              type="email"
-              class="form-control"
-              formControlName="correo"
-              autocomplete="username"
-              [class.is-invalid]="invalido(form.controls.correo)"
-            />
-            @if (invalido(form.controls.correo)) {
-              <div class="invalid-feedback">
-                @if (form.controls.correo.hasError('required')) {
-                  El correo es obligatorio
-                } @else {
-                  Escribe un correo válido
-                }
-              </div>
-            }
-          </div>
-
-          <div class="mb-4">
-            <label for="contrasena" class="form-label">Contraseña</label>
-            <input
-              id="contrasena"
-              type="password"
-              class="form-control"
-              formControlName="contrasena"
-              autocomplete="current-password"
-              [class.is-invalid]="invalido(form.controls.contrasena)"
-            />
-            @if (invalido(form.controls.contrasena)) {
-              <div class="invalid-feedback">La contraseña es obligatoria</div>
-            }
-          </div>
-
-          <button type="submit" class="btn btn-primary w-100" [disabled]="cargando()">
-            @if (cargando()) {
-              <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
-              Entrando...
-            } @else {
-              Entrar
-            }
-          </button>
-        </form>
-
-        <div class="text-center mt-3">
-          <a routerLink="/catalogo">Volver al catálogo</a>
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+        <div class="mb-3">
+          <label for="correo" class="form-label">Correo</label>
+          <input
+            id="correo"
+            type="email"
+            class="form-control"
+            formControlName="correo"
+            autocomplete="username"
+            [class.is-invalid]="invalido(form.controls.correo)"
+          />
+          @if (invalido(form.controls.correo)) {
+            <div class="invalid-feedback">
+              @if (form.controls.correo.hasError('required')) {
+                El correo es obligatorio
+              } @else {
+                Escribe un correo válido
+              }
+            </div>
+          }
         </div>
+
+        <div class="mb-4">
+          <label for="contrasena" class="form-label">Contraseña</label>
+          <input
+            id="contrasena"
+            type="password"
+            class="form-control"
+            formControlName="contrasena"
+            autocomplete="current-password"
+            [class.is-invalid]="invalido(form.controls.contrasena)"
+          />
+          @if (invalido(form.controls.contrasena)) {
+            <div class="invalid-feedback">La contraseña es obligatoria</div>
+          }
+        </div>
+
+        <button type="submit" class="btn btn-primary w-100" [disabled]="cargando()">
+          @if (cargando()) {
+            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+            Entrando...
+          } @else {
+            Entrar
+          }
+        </button>
+      </form>
+
+      <div class="text-center mt-3">
+        <a routerLink="/catalogo">Volver al catálogo</a>
       </div>
     </div>
-    <p class="text-center text-secondary small mt-3">Las cuentas las crea el administrador.</p>
   </div>
+  <p class="text-center text-secondary small mt-3">Las cuentas las crea el administrador.</p>
 </div>

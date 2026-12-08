@@ -1,97 +1,44 @@
-<div class="mb-3">
-  <a routerLink="/catalogo" queryParamsHandling="preserve" class="btn btn-outline-secondary btn-sm">&larr; Volver al catálogo</a>
-</div>
+<a routerLink="/catalogo" queryParamsHandling="preserve" class="volver">← Volver al catálogo</a>
 
 @switch (estado()) {
   @case ('cargando') {
-    <div class="d-flex align-items-center gap-2 text-secondary">
-      <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-      Cargando producto...
-    </div>
+    <p class="text-secondary" role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Cargando producto…</p>
   }
   @case ('noEncontrado') {
-    <div class="card">
-      <div class="card-body text-center py-5">
-        <h2 class="h4 mb-2">Producto no encontrado</h2>
-        <p class="text-secondary mb-3">
-          Puede que ya no esté a la venta o que la dirección sea incorrecta.
-        </p>
-        <a routerLink="/catalogo" queryParamsHandling="preserve" class="btn btn-primary">Volver al catálogo</a>
-      </div>
-    </div>
+    <h1>Producto no encontrado</h1>
+    <p>Puede que ya no esté a la venta o que la dirección sea incorrecta.</p>
   }
   @case ('error') {
-    <div class="alert alert-danger" role="alert">
-      No se pudo cargar el producto.
+    <div class="alert alert-danger" role="alert">No se pudo cargar el producto.
       <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="reintentar()">Reintentar</button>
     </div>
   }
   @case ('listo') {
     @if (producto(); as p) {
-      <div class="card">
-        <div class="card-body">
-          <div class="row g-4">
-            <div class="col-12 col-md-5">
-              @if (p.imagen && !imagenRota()) {
-                <div class="ratio ratio-4x3">
-                  <img
-                    [src]="p.imagen"
-                    [alt]="p.nombre"
-                    class="object-fit-cover rounded"
-                    (error)="onImagenError()"
-                  />
-                </div>
-              } @else {
-                <div class="ratio ratio-4x3 bg-light rounded">
-                  <div class="d-flex align-items-center justify-content-center text-secondary">
-                    Sin imagen
-                  </div>
-                </div>
-              }
-            </div>
-
-            <div class="col-12 col-md-7">
-              <h1 class="h3 mb-2">{{ p.nombre }}</h1>
-
-              <div class="mb-3">
-                @if (p.enOferta) {
-                  <span class="text-decoration-line-through text-secondary me-2">{{
-                    p.precioVenta | currency: 'MXN' : 'symbol-narrow'
-                  }}</span>
-                  <span class="h4 fw-semibold text-primary">{{
-                    p.precioOferta | currency: 'MXN' : 'symbol-narrow'
-                  }}</span>
-                  <span class="badge text-bg-primary ms-2">Oferta</span>
-                } @else {
-                  <span class="h4 fw-semibold">{{
-                    p.precioVenta | currency: 'MXN' : 'symbol-narrow'
-                  }}</span>
-                }
-                <span class="text-secondary"> por {{ p.unidadMedida }}</span>
-              </div>
-
-              <div class="mb-3">
-                @if (p.disponible) {
-                  <span class="badge text-bg-primary">Disponible</span>
-                } @else {
-                  <span class="badge text-bg-secondary">Agotado</span>
-                }
-              </div>
-
-              <p class="mb-3">{{ p.descripcion || 'Sin descripción.' }}</p>
-
-              <dl class="row small mb-0">
-                <dt class="col-5 col-sm-4 text-secondary fw-normal">Código</dt>
-                <dd class="col-7 col-sm-8">{{ p.codigo }}</dd>
-                <dt class="col-5 col-sm-4 text-secondary fw-normal">Categoría</dt>
-                <dd class="col-7 col-sm-8">{{ nombreDe(p.categoria) }}</dd>
-                <dt class="col-5 col-sm-4 text-secondary fw-normal">Unidad de medida</dt>
-                <dd class="col-7 col-sm-8 mb-0">{{ p.unidadMedida }}</dd>
-              </dl>
-            </div>
-          </div>
+      <article class="ficha">
+        <div class="foto">
+          @if (p.imagen && !imagenRota()) {
+            <img [src]="p.imagen" [alt]="p.nombre" (error)="onImagenError()" />
+          } @else { <span class="text-secondary">Sin imagen</span> }
         </div>
-      </div>
+        <div class="datos">
+          <p class="categoria">{{ nombreDe(p.categoria, '') }}</p>
+          <h1>{{ p.nombre }}</h1>
+          <p class="precios">
+            <strong>{{ (p.enOferta ? p.precioOferta : p.precioVenta) | currency: 'MXN' : 'symbol-narrow' }}</strong>
+            @if (p.enOferta) {
+              <del>{{ p.precioVenta | currency: 'MXN' : 'symbol-narrow' }}</del>
+              <span class="oferta">Oferta</span>
+            }
+          </p>
+          <p class="estado" [class.agotado]="!p.disponible">{{ p.disponible ? 'Disponible' : 'Agotado' }}</p>
+          @if (p.descripcion) { <p class="descripcion">{{ p.descripcion }}</p> }
+          <dl>
+            <div><dt>Código</dt><dd>{{ p.codigo }}</dd></div>
+            <div><dt>Unidad de medida</dt><dd>{{ p.unidadMedida }}</dd></div>
+          </dl>
+        </div>
+      </article>
     }
   }
 }

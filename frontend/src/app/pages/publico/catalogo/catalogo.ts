@@ -1,14 +1,13 @@
 import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Categoria, Producto } from '../../../interfaces';
-import { nombreDe } from '../../../utils/nombre-de';
+import { TarjetaProducto } from '../tarjeta-producto/tarjeta-producto';
 import { PublicoService } from '../../../services/publico.service';
 
 @Component({
   selector: 'app-catalogo',
-  imports: [CurrencyPipe, RouterLink],
+  imports: [TarjetaProducto, RouterLink],
   templateUrl: './catalogo.html',
   styleUrl: './catalogo.css',
 })
@@ -31,8 +30,7 @@ export class Catalogo implements OnInit, OnDestroy {
   total = signal(0);
   cargando = signal(true);
   error = signal(false);
-  imagenesRotas = signal<string[]>([]);
-  nombreDe = nombreDe;
+  errorCategorias = signal(false);
 
   constructor() {
     effect((alSalir) => {
@@ -67,7 +65,15 @@ export class Catalogo implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.publico.categorias().subscribe({ next: (lista) => this.categorias.set(lista), error: () => {} });
+    this.cargarCategorias();
+  }
+
+  cargarCategorias(): void {
+    this.errorCategorias.set(false);
+    this.publico.categorias().subscribe({
+      next: (lista) => this.categorias.set(lista),
+      error: () => this.errorCategorias.set(true),
+    });
   }
 
   ngOnDestroy(): void {
@@ -95,20 +101,12 @@ export class Catalogo implements OnInit, OnDestroy {
     });
   }
 
-  limpiarBusqueda(): void {
+  limpiarFiltros(): void {
     this.busqueda.set('');
-    this.aplicar();
+    this.aplicar({ categoria: '', ofertas: false, disponibles: false });
   }
 
   reintentar(): void {
     this.intento.update((valor) => valor + 1);
-  }
-
-  onImagenError(id: string): void {
-    this.imagenesRotas.update((lista) => (lista.includes(id) ? lista : [...lista, id]));
-  }
-
-  tieneImagen(p: Producto): boolean {
-    return !!p.imagen && !this.imagenesRotas().includes(p._id);
   }
 }

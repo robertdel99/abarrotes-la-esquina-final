@@ -20,8 +20,9 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       const esLogin = req.url.endsWith('/api/auth/login');
 
       if (err.status === 401 && !esLogin) {
-        if (auth.autenticado()) {
-          auth.logout();
+        if (auth.token && req.headers.get('Authorization') === `Bearer ${auth.token}`) {
+          const revisandoPerfil = req.method === 'GET' && req.url === '/api/auth/perfil';
+          auth.logout(!revisandoPerfil);
           notificaciones.error('Tu sesión terminó, inicia sesión de nuevo');
         }
       } else if (!req.context.get(SILENCIAR_ERRORES)) {

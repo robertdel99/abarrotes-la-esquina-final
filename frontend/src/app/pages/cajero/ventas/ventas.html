@@ -37,7 +37,12 @@
       }
     </form>
 
-    @if (!esAdmin()) {
+    @if (turnoConsultado()) {
+      <div class="mt-3 d-flex flex-wrap align-items-center gap-2 small">
+        <span>Mostrando las ventas del turno seleccionado.</span>
+        <a routerLink="/ventas">Quitar filtro de turno</a>
+      </div>
+    } @else if (!esAdmin()) {
       <hr class="my-3" />
       @if (turnoActual()) {
         <div class="form-check form-switch mb-0">
@@ -70,6 +75,10 @@
   <div class="d-flex align-items-center gap-2 text-secondary">
     <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
     Cargando ventas...
+  </div>
+} @else if (errorVentas()) {
+  <div class="alert alert-danger" role="alert">No se pudieron consultar las ventas.
+    <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="buscarVentas()">Reintentar</button>
   </div>
 } @else if (ventas().length === 0) {
   <p class="text-secondary">No hay ventas con los filtros seleccionados.</p>

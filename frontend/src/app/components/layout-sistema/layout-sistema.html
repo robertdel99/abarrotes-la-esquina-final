@@ -5,11 +5,13 @@
         class="btn btn-outline-secondary btn-sm d-md-none"
         type="button"
         aria-label="Menú"
+        aria-controls="menu-sistema"
+        [attr.aria-expanded]="menuAbierto()"
         (click)="onMenuClick()"
       >
         Menú
       </button>
-      <a class="navbar-brand fw-semibold text-primary mb-0" routerLink="/">Abarrotes La Esquina</a>
+      <a marcaTienda routerLink="/" aria-label="Abarrotes La Esquina, inicio"></a>
     </div>
     <div class="d-flex align-items-center gap-3">
       <span class="small text-secondary d-none d-sm-inline"
@@ -24,22 +26,24 @@
 <div class="container-fluid">
   <div class="row">
     <aside
+      id="menu-sistema"
       class="col-md-3 col-lg-2 border-end bg-white py-3 menu-lateral d-md-block"
       [class.d-none]="!menuAbierto()"
     >
-      <ul class="nav flex-column gap-1">
+      <nav aria-label="Operación de la tienda"><ul class="nav flex-column gap-1">
         @for (opcion of opciones(); track opcion.ruta) {
           <li class="nav-item">
             <a
               class="nav-link"
               [routerLink]="opcion.ruta"
               routerLinkActive="active"
+              ariaCurrentWhenActive="page"
               (click)="onOpcionClick()"
               >{{ opcion.texto }}</a
             >
           </li>
         }
-      </ul>
+      </ul></nav>
     </aside>
     <main class="col-md-9 col-lg-10 py-4">
       <router-outlet />

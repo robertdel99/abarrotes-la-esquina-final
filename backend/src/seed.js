@@ -1,6 +1,7 @@
 require('./config/entorno');
 const mongoose = require('mongoose');
 const conectarDB = require('./config/db');
+const fichaEjemplo = require('./config/fichasEjemplo');
 const {
   Usuario,
   Categoria,
@@ -90,7 +91,6 @@ async function sembrar() {
 
     const P = (
       codigo,
-      nombre,
       cat,
       prov,
       precioVenta,
@@ -100,7 +100,7 @@ async function sembrar() {
       extra = {}
     ) => ({
       codigo,
-      nombre,
+      ...fichaEjemplo(codigo),
       categoria: cats[cat],
       proveedor: provs[prov],
       precioVenta,
@@ -112,24 +112,24 @@ async function sembrar() {
     });
     await Producto.create(
       [
-        P('A-1001', 'Aceite 1 L', 'Abarrotes', 'Distribuidora Potosina', 38.5, 30, 'litro', 24, {
+        P('A-1001', 'Abarrotes', 'Distribuidora Potosina', 38.5, 30, 'litro', 24, {
           enOferta: true,
           precioOferta: 35,
         }),
-        P('A-1002', 'Arroz 1 kg', 'Abarrotes', 'Distribuidora Potosina', 32.9, 25, 'kg', 40),
-        P('A-1003', 'Frijol 1 kg', 'Abarrotes', 'Distribuidora Potosina', 29.9, 22, 'kg', 12),
-        P('A-1004', 'Azúcar 1 kg', 'Abarrotes', 'Distribuidora Potosina', 28, 21, 'kg', 18),
-        P('A-1005', 'Huevo 12 pzas', 'Abarrotes', 'Distribuidora Potosina', 48, 39, 'paquete', 9),
-        P('L-2001', 'Leche entera 1 L', 'Lácteos', 'Lácteos del Bajío', 26, 20, 'litro', 3, {
+        P('A-1002', 'Abarrotes', 'Distribuidora Potosina', 32.9, 25, 'kg', 40),
+        P('A-1003', 'Abarrotes', 'Distribuidora Potosina', 29.9, 22, 'kg', 12),
+        P('A-1004', 'Abarrotes', 'Distribuidora Potosina', 28, 21, 'kg', 18),
+        P('A-1005', 'Abarrotes', 'Distribuidora Potosina', 48, 39, 'paquete', 9),
+        P('L-2001', 'Lácteos', 'Lácteos del Bajío', 26, 20, 'litro', 3, {
           enOferta: true,
           precioOferta: 24,
         }),
-        P('L-2002', 'Queso panela 400 g', 'Lácteos', 'Lácteos del Bajío', 62, 48, 'pieza', 7),
-        P('B-3001', 'Refresco 2 L', 'Bebidas', 'Refrescos del Centro', 34.5, 27, 'pieza', 31),
-        P('B-3002', 'Agua 1.5 L', 'Bebidas', 'Refrescos del Centro', 15, 10, 'pieza', 50),
-        P('C-4001', 'Detergente 1 kg', 'Limpieza', 'Distribuidora Potosina', 45, 36, 'kg', 0),
-        P('C-4002', 'Cloro 1 L', 'Limpieza', 'Distribuidora Potosina', 22, 16, 'litro', 14),
-        P('S-5001', 'Papas fritas 45 g', 'Botanas', 'Distribuidora Potosina', 18, 13, 'pieza', 60, {
+        P('L-2002', 'Lácteos', 'Lácteos del Bajío', 62, 48, 'pieza', 7),
+        P('B-3001', 'Bebidas', 'Refrescos del Centro', 34.5, 27, 'pieza', 31),
+        P('B-3002', 'Bebidas', 'Refrescos del Centro', 15, 10, 'pieza', 50),
+        P('C-4001', 'Limpieza', 'Distribuidora Potosina', 45, 36, 'kg', 0),
+        P('C-4002', 'Limpieza', 'Distribuidora Potosina', 22, 16, 'litro', 14),
+        P('S-5001', 'Botanas', 'Distribuidora Potosina', 18, 13, 'pieza', 60, {
           enOferta: true,
           precioOferta: 15,
         }),

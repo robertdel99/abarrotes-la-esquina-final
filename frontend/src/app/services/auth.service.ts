@@ -59,6 +59,10 @@ export class AuthService {
     if (this.usuario()?._id === u._id) this.guardarUsuario(u);
   }
 
+  consultarPerfil(): Observable<Usuario> {
+    return this.http.get<Usuario>('/api/auth/perfil').pipe(tap((u) => this.guardarUsuario(u)));
+  }
+
   actualizarPerfil(datos: DatosPerfil): Observable<Usuario> {
     return this.http
       .put<Usuario>('/api/auth/perfil', datos)

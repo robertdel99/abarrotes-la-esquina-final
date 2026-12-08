@@ -1,5 +1,8 @@
-import { Component, OnInit, WritableSignal, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, WritableSignal, computed, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription, catchError, combineLatest, of } from 'rxjs';
 import {
   AbstractControl,
   FormBuilder,
@@ -24,15 +27,17 @@ function rangoValido(grupo: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-ventas',
-  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe, Confirmar],
+  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe, RouterLink, Confirmar],
   templateUrl: './ventas.html',
   styleUrl: './ventas.css',
 })
 export class Ventas implements OnInit {
   cargando: WritableSignal<boolean> = signal(true);
+  errorVentas = signal(false);
   enviando: WritableSignal<boolean> = signal(false);
   ventas: WritableSignal<Venta[]> = signal([]);
   turnoActual: WritableSignal<Turno | null> = signal(null);
+  turnoConsultado = signal<string | null>(null);
   verTodas: WritableSignal<boolean> = signal(false);
   expandida: WritableSignal<string | null> = signal(null);
   cancelando: WritableSignal<Venta | null> = signal(null);
@@ -61,19 +66,17 @@ export class Ventas implements OnInit {
   private turnosService = inject(TurnosService);
   private notificaciones = inject(NotificacionesService);
   private auth = inject(AuthService);
+  private ruta = inject(ActivatedRoute);
+  private destroyRef = inject(DestroyRef);
+  private consulta?: Subscription;
 
   ngOnInit(): void {
-    if (this.esAdmin()) {
+    const turno = this.esAdmin() ? of(null) : this.turnosService.actual().pipe(catchError(() => of(null)));
+    combineLatest([turno, this.ruta.queryParamMap]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(([t, parametros]) => {
+      this.turnoActual.set(t);
+      this.turnoConsultado.set(parametros.get('turno'));
       this.buscarVentas();
-    } else {
-      this.turnosService.actual().subscribe({
-        next: (t) => {
-          this.turnoActual.set(t);
-          this.buscarVentas();
-        },
-        error: () => this.buscarVentas(),
-      });
-    }
+    });
   }
 
   onBuscarSubmit(): void {
@@ -126,16 +129,21 @@ export class Ventas implements OnInit {
     if (desde) filtro.desde = desde;
     if (hasta) filtro.hasta = hasta;
     const turno = this.turnoActual();
-    if (this.mostrandoSoloTurno() && turno) filtro.turno = turno._id;
+    const consultado = this.turnoConsultado();
+    if (consultado) filtro.turno = consultado;
+    else if (this.mostrandoSoloTurno() && turno) filtro.turno = turno._id;
 
+    this.consulta?.unsubscribe();
     this.cargando.set(true);
+    this.errorVentas.set(false);
     this.expandida.set(null);
-    this.ventasService.listar(filtro).subscribe({
+    this.consulta = this.ventasService.listar(filtro).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (lista) => {
         this.ventas.set(lista);
         this.cargando.set(false);
       },
       error: () => {
+        this.errorVentas.set(true);
         this.ventas.set([]);
         this.cargando.set(false);
       },

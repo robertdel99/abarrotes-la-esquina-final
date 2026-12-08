@@ -1,8 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { Productos } from './productos';
-import { Producto } from '../../../interfaces';
+import { Producto, Rol } from '../../../interfaces';
 import { AuthService } from '../../../services/auth.service';
 
 const leche: Producto = {
@@ -16,14 +17,16 @@ describe('administración de productos', () => {
   let http: HttpTestingController;
   let vista: ComponentFixture<Productos>;
   let productos: Productos;
+  const rol = signal<Rol>('administrador');
 
   beforeEach(() => {
+    rol.set('administrador');
     TestBed.configureTestingModule({
       imports: [Productos],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: AuthService, useValue: { tieneRol: () => true } },
+        { provide: AuthService, useValue: { tieneRol: (...roles: Rol[]) => roles.includes(rol()) } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -70,6 +73,30 @@ describe('administración de productos', () => {
       productos.form.controls[campo].setValue(0.29);
       expect(productos.form.controls[campo].valid).toBe(true);
     }
+  });
+
+  it('permite al cajero consultar precios y existencias sin acciones de escritura', () => {
+    rol.set('cajero');
+    productos.productos.set([leche]);
+    vista.detectChanges();
+    const pantalla = vista.nativeElement.textContent;
+    expect(pantalla).toContain('Leche');
+    expect(pantalla).toContain('Existencia');
+    for (const accion of ['Nuevo producto', 'Editar', 'Eliminar', 'Acciones']) {
+      expect(pantalla).not.toContain(accion);
+    }
+    productos.onNuevoClick();
+    expect(productos.formularioAbierto()).toBe(false);
+  });
+
+  it('rechaza fracciones en las existencias y permite quitar una oferta con un precio inválido', () => {
+    productos.onNuevoClick();
+    productos.form.patchValue({ enOferta: true, precioOferta: 1.999, existencia: 1.5, existenciaMinima: 0.3 });
+    expect(productos.form.controls.precioOferta.invalid).toBe(true);
+    productos.form.controls.enOferta.setValue(false);
+    expect(productos.form.controls.precioOferta.valid).toBe(true);
+    expect(productos.form.controls.existencia.hasError('entero')).toBe(true);
+    expect(productos.form.controls.existenciaMinima.hasError('entero')).toBe(true);
   });
 
   it('marca el precio con más de dos decimales y evita guardar el producto', () => {

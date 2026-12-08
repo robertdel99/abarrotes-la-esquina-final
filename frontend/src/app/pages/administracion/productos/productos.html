@@ -10,7 +10,9 @@
       }
     </small>
   </div>
-  <button type="button" class="btn btn-primary" (click)="onNuevoClick()">Nuevo producto</button>
+  @if (puedeEditar()) {
+    <button type="button" class="btn btn-primary" (click)="onNuevoClick()">Nuevo producto</button>
+  }
 </div>
 
 <form
@@ -65,7 +67,9 @@
         <th class="text-end">Precio</th>
         <th class="text-end">Existencia</th>
         <th>Estado</th>
-        <th class="text-end">Acciones</th>
+        @if (puedeEditar()) {
+          <th class="text-end">Acciones</th>
+        }
       </tr>
     </thead>
     <tbody>
@@ -101,24 +105,30 @@
               <span class="badge text-bg-secondary">Inactivo</span>
             }
           </td>
-          <td class="text-end text-nowrap">
-            <button type="button" class="btn btn-sm btn-outline-primary" (click)="onEditarClick(p)">
-              Editar
-            </button>
-            @if (esAdmin()) {
+          @if (puedeEditar()) {
+            <td class="text-end text-nowrap">
               <button
                 type="button"
-                class="btn btn-sm btn-outline-danger ms-1"
-                (click)="onEliminarClick(p)"
+                class="btn btn-sm btn-outline-primary"
+                (click)="onEditarClick(p)"
               >
-                Eliminar
+                Editar
               </button>
-            }
-          </td>
+              @if (esAdmin()) {
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-danger ms-1"
+                  (click)="onEliminarClick(p)"
+                >
+                  Eliminar
+                </button>
+              }
+            </td>
+          }
         </tr>
       } @empty {
         <tr>
-          <td colspan="7" class="text-center text-secondary py-4">
+          <td [attr.colspan]="puedeEditar() ? 7 : 6" class="text-center text-secondary py-4">
             @if (cargando()) {
               <span
                 class="spinner-border spinner-border-sm me-2"
@@ -139,12 +149,20 @@
 </div>
 
 @if (formularioAbierto()) {
-  <div class="modal d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.5)">
+  <div
+    class="modal d-block"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="titulo-producto"
+    tabindex="-1"
+    style="background: rgba(0, 0, 0, 0.5)"
+    (keydown.escape)="onCerrarClick()"
+  >
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
-        <form [formGroup]="form" (ngSubmit)="onGuardarSubmit()" novalidate>
+        <form class="d-flex flex-column overflow-hidden" [formGroup]="form" (ngSubmit)="onGuardarSubmit()" novalidate>
           <div class="modal-header">
-            <h5 class="modal-title">{{ editando() ? 'Editar producto' : 'Nuevo producto' }}</h5>
+            <h5 id="titulo-producto" class="modal-title">{{ editando() ? 'Editar producto' : 'Nuevo producto' }}</h5>
             <button
               type="button"
               class="btn-close"
@@ -301,7 +319,7 @@
                     id="p-existencia"
                     type="number"
                     min="0"
-                    step="any"
+                    step="1"
                     class="form-control"
                     formControlName="existencia"
                     [class.is-invalid]="!!mensajeDe('existencia')"
@@ -317,7 +335,7 @@
                   id="p-existencia-minima"
                   type="number"
                   min="0"
-                  step="any"
+                  step="1"
                   class="form-control"
                   formControlName="existenciaMinima"
                   [class.is-invalid]="!!mensajeDe('existenciaMinima')"
@@ -348,13 +366,14 @@
               }
 
               <div class="col-12 col-md-9">
-                <label for="p-imagen" class="form-label">Imagen (URL)</label>
+                <label for="p-imagen" class="form-label">Imagen (dirección web o ruta local)</label>
                 <input
                   id="p-imagen"
-                  type="url"
+                  type="text"
+                  inputmode="url"
                   class="form-control"
                   formControlName="imagen"
-                  placeholder="https://..."
+                  placeholder="/imagenes/productos/archivo.webp"
                 />
               </div>
               <div class="col-12 col-md-3">

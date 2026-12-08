@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { afterRenderEffect, Component, ElementRef, input, output, viewChild } from '@angular/core';
 
 @Component({
   selector: 'app-confirmar',
@@ -15,6 +15,16 @@ export class Confirmar {
   aceptar = output<void>();
   cancelar = output<void>();
 
+  private dialogo = viewChild.required<ElementRef<HTMLDialogElement>>('dialogo');
+
+  constructor() {
+    afterRenderEffect(() => {
+      const dialogo = this.dialogo().nativeElement;
+      if (this.abierto() && !dialogo.open) dialogo.showModal();
+      if (!this.abierto() && dialogo.open) dialogo.close();
+    });
+  }
+
   onAceptarClick(): void {
     this.aceptar.emit();
   }
@@ -23,7 +33,7 @@ export class Confirmar {
     this.cancelar.emit();
   }
 
-  onDialogoClick(evento: Event): void {
-    evento.stopPropagation();
+  onFondoClick(evento: MouseEvent): void {
+    if (evento.target === this.dialogo().nativeElement) this.onCancelarClick();
   }
 }

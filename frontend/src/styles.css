@@ -1,11 +1,11 @@
 :root {
-  --verde: #2e7d32;
-  --verde-oscuro: #1b5e20;
-  --verde-claro: #e8f5e9;
+  --verde: #24553e;
+  --verde-oscuro: #183f30;
+  --verde-claro: #edf3e9;
   --bs-link-color: var(--verde);
   --bs-link-hover-color: var(--verde-oscuro);
-  --bs-link-color-rgb: 46, 125, 50;
-  --bs-link-hover-color-rgb: 27, 94, 32;
+  --bs-link-color-rgb: 36, 85, 62;
+  --bs-link-hover-color-rgb: 24, 63, 48;
 }
 body {
   background: #f8f9fa;
@@ -45,18 +45,11 @@ body {
 .form-control:focus,
 .form-select:focus {
   border-color: var(--verde);
-  box-shadow: 0 0 0 0.25rem rgba(46, 125, 50, 0.25);
+  box-shadow: 0 0 0 0.25rem rgba(36, 85, 62, 0.25);
 }
 .badge.text-bg-primary {
   background-color: var(--verde) !important;
 }
 .nav-pills .nav-link.active {
   background-color: var(--verde);
-}
-
-.tarjeta-producto img,
-.tarjeta-producto .sin-imagen {
-  height: 150px;
-  object-fit: cover;
-  background: #e9ecef;
 }

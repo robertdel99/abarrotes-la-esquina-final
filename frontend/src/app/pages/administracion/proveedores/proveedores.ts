@@ -1,4 +1,4 @@
-import { Component, OnInit, WritableSignal, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, WritableSignal, computed, inject, signal, viewChild } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ProveedoresService } from '../../../services/proveedores.service';
@@ -14,6 +14,7 @@ import { Proveedor } from '../../../interfaces';
   styleUrl: './proveedores.css',
 })
 export class Proveedores implements OnInit {
+  private campoNombre = viewChild<ElementRef<HTMLInputElement>>('campoNombre');
   proveedores: WritableSignal<Proveedor[]> = signal([]);
   cargando: WritableSignal<boolean> = signal(false);
   guardando: WritableSignal<boolean> = signal(false);
@@ -53,6 +54,7 @@ export class Proveedores implements OnInit {
 
   onNuevoClick(): void {
     this.limpiarFormulario();
+    this.campoNombre()?.nativeElement.focus();
   }
 
   onEditarClick(proveedor: Proveedor): void {
@@ -65,6 +67,7 @@ export class Proveedores implements OnInit {
       direccion: proveedor.direccion ?? '',
       activo: proveedor.activo,
     });
+    this.campoNombre()?.nativeElement.focus();
   }
 
   onSubmit(): void {

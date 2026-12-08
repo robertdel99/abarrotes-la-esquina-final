@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { MiTurno } from './mi-turno';
 
 describe('turno y corte', () => {
@@ -10,7 +11,7 @@ describe('turno y corte', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [MiTurno],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
     http = TestBed.inject(HttpTestingController);
     vista = TestBed.createComponent(MiTurno);
@@ -44,7 +45,20 @@ describe('turno y corte', () => {
     http.expectOne('/api/turnos/actual').flush({
       _id: 'turno-1', estado: 'abierto', fondoInicial: 100, totalVendido: 50, numeroTickets: 1,
     });
+    const tickets = http.expectOne(r => r.url === '/api/ventas' && r.params.get('turno') === 'turno-1');
+    expect(tickets.request.params.get('limite')).toBe('3');
+    tickets.flush([{ _id: 'venta-1', folio: 'V-000042', fecha: '2026-12-07T18:00:00Z',
+      cliente: null, estado: 'registrada', renglones: [{ cantidad: 2 }], total: 50 }]);
+    componente.formCerrar.controls.efectivoContado.setValue(14.009);
+    componente.onCerrarSubmit();
+    expect(componente.confirmandoCierre()).toBe(false);
+    expect(componente.diferenciaConteo()).toBeNull();
     componente.formCerrar.controls.efectivoContado.setValue(140);
+    vista.detectChanges();
+    expect(vista.nativeElement.querySelector('output').textContent).toContain('Faltante');
+    expect(componente.diferenciaConteo()).toBe(-10);
+    expect(vista.nativeElement.querySelector('section a').getAttribute('href')).toContain('turno=turno-1');
+    expect(vista.nativeElement.querySelector('section tbody').textContent).toContain('V-000042');
     componente.onCerrarSubmit();
     expect(componente.confirmandoCierre()).toBe(true);
     componente.onConfirmarCierreClick();

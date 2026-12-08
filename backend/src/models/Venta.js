@@ -21,6 +21,8 @@ const renglonSchema = new mongoose.Schema(
 const ventaSchema = new mongoose.Schema(
   {
     folio: { type: String, unique: true },
+    claveCobro: { type: String, select: false },
+    firmaCobro: { type: String, select: false },
     turno: { type: mongoose.Schema.Types.ObjectId, ref: 'Turno', required: true },
     usuario: { type: mongoose.Schema.Types.ObjectId, ref: 'Usuario', required: true },
     cliente: { type: mongoose.Schema.Types.ObjectId, ref: 'Cliente', default: null },
@@ -36,5 +38,9 @@ const ventaSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+ventaSchema.index({ usuario: 1, claveCobro: 1 }, {
+  unique: true, partialFilterExpression: { claveCobro: { $type: 'string' } },
+});
 
 module.exports = mongoose.model('Venta', ventaSchema);

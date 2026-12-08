@@ -7,9 +7,12 @@ import { aParams } from '../utils/params';
 export interface RenglonNuevaVenta {
   producto: string;
   cantidad: number;
+  precioEsperado?: number;
 }
 
 export interface NuevaVenta {
+  claveCobro?: string;
+  turno?: string;
   cliente?: string | null;
   renglones: RenglonNuevaVenta[];
   pagoRecibido: number;

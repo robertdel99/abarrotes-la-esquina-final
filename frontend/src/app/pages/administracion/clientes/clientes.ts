@@ -1,4 +1,4 @@
-import { Component, OnInit, WritableSignal, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, WritableSignal, computed, inject, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { Cliente } from '../../../interfaces';
@@ -16,6 +16,7 @@ type CampoCliente = 'nombre' | 'apellidos' | 'telefono' | 'correo';
   styleUrl: './clientes.css',
 })
 export class Clientes implements OnInit {
+  private campoNombre = viewChild<ElementRef<HTMLInputElement>>('campoNombre');
   clientes: WritableSignal<Cliente[]> = signal([]);
   cargando: WritableSignal<boolean> = signal(false);
   ultimaBusqueda: WritableSignal<string> = signal('');
@@ -96,6 +97,7 @@ export class Clientes implements OnInit {
       telefono: c.telefono ?? '',
       correo: c.correo ?? '',
     });
+    this.campoNombre()?.nativeElement.focus();
   }
 
   onCancelarClick(): void {

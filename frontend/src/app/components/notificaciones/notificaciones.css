@@ -4,9 +4,11 @@
 
 .contenedor-toasts {
   position: fixed;
-  top: 1rem;
+  bottom: 1rem;
   right: 1rem;
   z-index: 1080;
-  min-width: 280px;
-  max-width: 360px;
+  width: min(22rem, calc(100vw - 2rem));
+  pointer-events: none;
 }
+.toast { width: 100%; overflow-wrap: anywhere; }
+.btn-close { pointer-events: auto; }

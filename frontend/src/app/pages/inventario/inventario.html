@@ -101,6 +101,8 @@
         <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Cargando
         movimientos...
       </p>
+    } @else if (errorMovimientos()) {
+      <p class="alert alert-warning" role="alert">{{ errorMovimientos() }}</p>
     } @else if (movimientos().length === 0) {
       <p class="text-secondary">No hay movimientos con esos filtros.</p>
     } @else {
@@ -139,7 +141,7 @@
                   {{ suma(movimiento.tipo) ? '+' : '-' }}{{ movimiento.cantidad }}
                 </td>
                 <td class="text-center text-nowrap">
-                  {{ movimiento.existenciaAnterior }} -> {{ movimiento.existenciaNueva }}
+                  {{ movimiento.existenciaAnterior }} → {{ movimiento.existenciaNueva }}
                 </td>
                 <td>{{ movimiento.motivo || '-' }}</td>
                 <td>{{ nombreProveedor(movimiento) }}</td>
@@ -149,12 +151,16 @@
           </tbody>
         </table>
       </div>
-      <p class="text-secondary small mb-0">
-        {{ movimientos().length }} movimiento(s).
-        @if (movimientos().length >= 200) {
-          Sólo se muestran los 200 más recientes; acota con los filtros para ver otros.
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <p class="text-secondary small mb-0">{{ total() }} {{ total() === 1 ? 'movimiento' : 'movimientos' }}</p>
+        @if (paginas() > 1) {
+          <nav aria-label="Páginas del historial" class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="pagina() === 1" (click)="cargarMovimientos(pagina() - 1)">Anterior</button>
+            <span class="small">Página {{ pagina() }} de {{ paginas() }}</span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="pagina() === paginas()" (click)="cargarMovimientos(pagina() + 1)">Siguiente</button>
+          </nav>
         }
-      </p>
+      </div>
     }
   }
 
@@ -220,6 +226,7 @@
                 id="r-cantidad"
                 type="number"
                 min="1"
+                step="1"
                 class="form-control"
                 formControlName="cantidad"
                 [class.is-invalid]="campoInvalido('cantidad')"
@@ -228,6 +235,8 @@
                 <div class="text-danger small mt-1">
                   @if (formulario.controls.cantidad.hasError('required')) {
                     La cantidad es obligatoria.
+                  } @else if (formulario.controls.cantidad.hasError('entero')) {
+                    Indica una cantidad entera de unidades.
                   } @else {
                     La cantidad debe ser al menos 1.
                   }

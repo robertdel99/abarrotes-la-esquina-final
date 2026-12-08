@@ -7,6 +7,8 @@
     "preparar": "node scripts/preparar.js",
     "datos": "node backend/src/seed.js",
     "start": "node backend/src/server.js",
+    "local": "bash scripts/iniciar-mongo.sh --local && npm run datos && npm start",
+    "mongo:detener": "bash scripts/detener-mongo.sh --local",
     "build": "npm --prefix frontend run build",
     "test": "npm --prefix backend test && npm --prefix frontend test -- --watch=false",
     "prueba": "node backend/scripts/probar-integracion.js",

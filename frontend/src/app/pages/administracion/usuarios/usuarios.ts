@@ -1,11 +1,13 @@
 import {
   Component,
   DestroyRef,
+  ElementRef,
   OnInit,
   WritableSignal,
   computed,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -39,6 +41,7 @@ const MENSAJE_REQUERIDO: Record<CampoUsuario, string> = {
   styleUrl: './usuarios.css',
 })
 export class Usuarios implements OnInit {
+  private campoNombre = viewChild<ElementRef<HTMLInputElement>>('campoNombre');
   roles: Rol[] = ROLES;
   nombreRol: Record<Rol, string> = NOMBRE_ROL;
   textoPropio = 'No puedes modificar tu propia cuenta aquí';
@@ -150,6 +153,7 @@ export class Usuarios implements OnInit {
       this.formulario.controls.activo.enable();
       this.formulario.controls.rol.enable();
     }
+    this.campoNombre()?.nativeElement.focus();
   }
 
   onCancelarClick(): void {

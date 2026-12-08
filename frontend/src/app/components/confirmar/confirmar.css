@@ -1,7 +1,12 @@
-:host {
-  display: block;
+dialog {
+  width: min(30rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: 0.75rem;
+  color: var(--bs-body-color);
+  box-shadow: 0 1rem 4rem rgb(19 45 34 / 18%);
 }
-
-.modal {
-  background: rgba(0, 0, 0, 0.5);
-}
+dialog::backdrop { background: rgb(16 32 24 / 52%); }
+.modal-content { --bs-modal-inner-border-radius: 0.75rem; --bs-modal-header-padding: 1rem 1.25rem; --bs-modal-padding: 1.25rem; --bs-modal-footer-gap: 0.5rem; }
+.modal-footer { padding: 0.75rem 1rem; gap: 0.45rem; }

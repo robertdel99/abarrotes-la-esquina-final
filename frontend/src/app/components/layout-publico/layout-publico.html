@@ -1,48 +1,42 @@
-<nav class="navbar navbar-expand-md bg-white border-bottom">
-  <div class="container">
-    <a class="navbar-brand fw-semibold text-primary" routerLink="/">Abarrotes La Esquina</a>
-    <button class="navbar-toggler" type="button" aria-label="Menú" (click)="onMenuClick()">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-    <div class="collapse navbar-collapse" [class.show]="abierto()">
-      <ul class="navbar-nav me-auto">
-        <li class="nav-item">
-          <a
-            class="nav-link"
-            routerLink="/"
-            routerLinkActive="active"
-            [routerLinkActiveOptions]="{ exact: true }"
-            (click)="onEnlaceClick()"
-            >Inicio</a
-          >
-        </li>
-        <li class="nav-item">
-          <a
-            class="nav-link"
-            routerLink="/catalogo"
-            routerLinkActive="active"
-            (click)="onEnlaceClick()"
-            >Catálogo</a
-          >
-        </li>
-        <li class="nav-item">
-          <a
-            class="nav-link"
-            routerLink="/catalogo"
-            [queryParams]="{ ofertas: true }"
-            (click)="onEnlaceClick()"
-            >Ofertas</a
-          >
-        </li>
+<header class="cabecera">
+  <nav class="container navbar navbar-expand-md" aria-label="Navegación principal">
+    <a marcaTienda routerLink="/" (click)="onEnlaceClick()" aria-label="Abarrotes La Esquina, inicio"></a>
+    <button class="navbar-toggler" type="button" aria-label="Menú" aria-controls="menu-publico"
+      [attr.aria-expanded]="abierto()" (click)="onMenuClick()"><span class="navbar-toggler-icon"></span></button>
+    <div id="menu-publico" class="collapse navbar-collapse" [class.show]="abierto()">
+      <ul class="navbar-nav ms-auto">
+        <li class="nav-item"><a class="nav-link" routerLink="/" routerLinkActive="active"
+          ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }" (click)="onEnlaceClick()">Inicio</a></li>
+        <li class="nav-item"><a class="nav-link" routerLink="/catalogo" [class.active]="enCatalogo() && !enOfertas()"
+          [attr.aria-current]="enCatalogo() && !enOfertas() ? 'page' : null" (click)="onEnlaceClick()">Catálogo</a></li>
+        <li class="nav-item"><a class="nav-link" routerLink="/catalogo" [queryParams]="{ ofertas: true }"
+          [class.active]="enOfertas()" [attr.aria-current]="enOfertas() ? 'page' : null" (click)="onEnlaceClick()">Ofertas</a></li>
       </ul>
       @if (autenticado()) {
-        <a class="btn btn-primary btn-sm" [routerLink]="rutaInicio()">Ir al sistema</a>
+        <a class="acceso" [routerLink]="rutaInicio()" (click)="onEnlaceClick()">Ir al sistema</a>
       } @else {
-        <a class="btn btn-primary btn-sm" routerLink="/login">Iniciar sesión</a>
+        <a class="acceso" routerLink="/login" (click)="onEnlaceClick()">Iniciar sesión</a>
       }
     </div>
+  </nav>
+</header>
+<main class="container contenido"><router-outlet /></main>
+<footer class="pie" aria-labelledby="visitanos">
+  <div class="container">
+    <h2 id="visitanos">Visítanos</h2>
+    @if (cargandoTienda()) {
+      <span role="status">Cargando datos de la tienda…</span>
+    } @else if (tienda(); as t) {
+      <dl class="contacto">
+        <div><dt>Dirección</dt><dd>{{ t.direccion }}</dd></div>
+        <div><dt>Horarios</dt><dd>{{ t.horarios }}</dd></div>
+        <div><dt>Teléfono</dt><dd><a [href]="'tel:' + t.telefono.split(' ').join('')">{{ t.telefono }}</a></dd></div>
+      </dl>
+    } @else {
+      <div role="alert">No se pudieron cargar los datos de la tienda.
+        <button type="button" class="btn btn-sm btn-outline-light ms-2" (click)="cargarTienda()">Reintentar</button>
+      </div>
+    }
+    <a class="creditos" href="/imagenes/creditos.html">Créditos de las fotografías</a>
   </div>
-</nav>
-<main class="container py-4">
-  <router-outlet />
-</main>
+</footer>

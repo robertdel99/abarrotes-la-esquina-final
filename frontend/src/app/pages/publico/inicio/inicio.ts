@@ -1,67 +1,32 @@
-import { Component, OnInit, WritableSignal, inject, signal } from '@angular/core';
-import { CurrencyPipe } from '@angular/common';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { catchError, of } from 'rxjs';
 import { RouterLink } from '@angular/router';
-import { InfoTienda, Producto } from '../../../interfaces';
-import { nombreDe } from '../../../utils/nombre-de';
+import { Producto } from '../../../interfaces';
 import { PublicoService } from '../../../services/publico.service';
+import { TarjetaProducto } from '../tarjeta-producto/tarjeta-producto';
 
 @Component({
   selector: 'app-inicio',
-  imports: [CurrencyPipe, RouterLink],
+  imports: [RouterLink, TarjetaProducto],
   templateUrl: './inicio.html',
   styleUrl: './inicio.css',
 })
 export class Inicio implements OnInit {
-  tienda: WritableSignal<InfoTienda | null> = signal(null);
-  ofertas: WritableSignal<Producto[]> = signal([]);
-  cargandoOfertas: WritableSignal<boolean> = signal(true);
-  cargandoTienda: WritableSignal<boolean> = signal(true);
+  ofertas = signal<Producto[]>([]);
+  cargandoOfertas = signal(true);
   errorOfertas = signal(false);
-  imagenesRotas: WritableSignal<string[]> = signal([]);
-  nombreDe = nombreDe;
-
   private publico = inject(PublicoService);
+  tienda = toSignal(this.publico.tienda().pipe(catchError(() => of(null))));
 
-  ngOnInit(): void {
-    this.cargarTienda();
-    this.cargarOfertas();
-  }
-
-  onImagenError(id: string): void {
-    this.imagenesRotas.update((lista) => (lista.includes(id) ? lista : [...lista, id]));
-  }
-
-  enlaceTelefono(telefono: string): string {
-    return 'tel:' + telefono.replace(/\s+/g, '');
-  }
-
-  tieneImagen(p: Producto): boolean {
-    return !!p.imagen && !this.imagenesRotas().includes(p._id);
-  }
-
-  cargarTienda(): void {
-    this.cargandoTienda.set(true);
-    this.publico.tienda().subscribe({
-      next: (t) => {
-        this.tienda.set(t);
-        this.cargandoTienda.set(false);
-      },
-      error: () => this.cargandoTienda.set(false),
-    });
-  }
+  ngOnInit(): void { this.cargarOfertas(); }
 
   cargarOfertas(): void {
     this.cargandoOfertas.set(true);
     this.errorOfertas.set(false);
     this.publico.ofertas().subscribe({
-      next: (lista) => {
-        this.ofertas.set(lista);
-        this.cargandoOfertas.set(false);
-      },
-      error: () => {
-        this.errorOfertas.set(true);
-        this.cargandoOfertas.set(false);
-      },
+      next: (lista) => { this.ofertas.set(lista); this.cargandoOfertas.set(false); },
+      error: () => { this.errorOfertas.set(true); this.cargandoOfertas.set(false); },
     });
   }
 }

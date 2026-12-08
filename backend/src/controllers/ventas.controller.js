@@ -1,4 +1,6 @@
 const asyncHandler = require('../utils/asyncHandler');
+const { createHash } = require('node:crypto');
+const leerEfectivo = require('../utils/efectivo');
 const ApiError = require('../utils/ApiError');
 const transaccion = require('../utils/transaccion');
 const { rangoFechas } = require('../utils/fechas');
@@ -22,30 +24,60 @@ const validarNumero = (valor) =>
   Number.isFinite(Number(valor));
 
 const registrar = asyncHandler(async (req, res) => {
-  const { cliente, renglones, pagoRecibido } = req.body;
+  const { cliente, renglones, pagoRecibido, claveCobro, turno: turnoEsperado } = req.body;
+  if (claveCobro !== undefined && (typeof claveCobro !== 'string' || !/^[a-f\d]{32}$/.test(claveCobro)))
+    throw new ApiError(400, 'La clave de cobro no es válida');
+  for (const id of [turnoEsperado, cliente]) {
+    if (id != null && (typeof id !== 'string' || !/^[a-f\d]{24}$/i.test(id)))
+      throw new ApiError(400, 'El turno o cliente indicado no es válido');
+  }
   if (!Array.isArray(renglones) || renglones.length === 0)
     throw new ApiError(400, 'La venta debe tener al menos un producto');
-  if (!validarNumero(pagoRecibido) || Number(pagoRecibido) < 0) {
-    throw new ApiError(400, 'El pago recibido es obligatorio y debe ser un número mayor o igual a cero');
-  }
-  const pago = redondear(Number(pagoRecibido));
-  if (!Number.isSafeInteger(Math.round(pago * 100)))
-    throw new ApiError(400, 'El pago recibido es demasiado grande');
+  const pago = leerEfectivo(pagoRecibido);
+  if (pago === null)
+    throw new ApiError(400, 'El pago recibido debe ser un importe mayor o igual a cero con un máximo de dos decimales');
 
   const cantidades = new Map();
+  const preciosEsperados = new Map();
   for (const r of renglones) {
     if (!r || typeof r.producto !== 'string' || !/^[a-f\d]{24}$/i.test(r.producto))
       throw new ApiError(400, 'Cada renglón debe indicar un producto válido');
     if (!validarNumero(r.cantidad) || !Number.isSafeInteger(Number(r.cantidad)) || Number(r.cantidad) < 1)
       throw new ApiError(400, 'La cantidad de cada producto debe ser un entero mayor a cero');
-    const cantidad = (cantidades.get(r.producto) || 0) + Number(r.cantidad);
+    const id = r.producto.toLowerCase();
+    if (r.precioEsperado !== undefined) {
+      if (typeof r.precioEsperado !== 'number' || !Number.isFinite(r.precioEsperado) || r.precioEsperado < 0
+        || (preciosEsperados.has(id) && preciosEsperados.get(id) !== r.precioEsperado))
+        throw new ApiError(400, 'El precio del renglón no es válido');
+      preciosEsperados.set(id, r.precioEsperado);
+    }
+    const cantidad = (cantidades.get(id) || 0) + Number(r.cantidad);
     if (!Number.isSafeInteger(cantidad)) throw new ApiError(400, 'La cantidad de productos es demasiado grande');
-    cantidades.set(r.producto, cantidad);
+    cantidades.set(id, cantidad);
   }
 
-  const ventaId = await transaccion(async (session) => {
+  const firmaCobro = claveCobro && createHash('sha256').update(JSON.stringify([
+    turnoEsperado, cliente || null, pago,
+    [...cantidades.keys()].sort().map(id => [id, cantidades.get(id), preciosEsperados.get(id)]),
+  ])).digest('hex');
+  const buscarCobro = async (session) => {
+    const previa = await Venta.findOne({ usuario: req.usuario._id, claveCobro })
+      .select('_id +firmaCobro').session(session);
+    if (!previa) return null;
+    if (previa.firmaCobro !== firmaCobro)
+      throw new ApiError(409, 'La clave de cobro ya se utilizó para otro ticket');
+    return { ventaId: previa._id, repetida: true };
+  };
+
+  const resultado = await transaccion(async (session) => {
+    if (claveCobro) {
+      const previa = await buscarCobro(session);
+      if (previa) return previa;
+    }
     const turno = await Turno.findOne({ usuario: req.usuario._id, estado: 'abierto' }).session(session);
     if (!turno) throw new ApiError(409, 'Necesitas un turno abierto para registrar ventas');
+    if (turnoEsperado && String(turno._id) !== turnoEsperado.toLowerCase())
+      throw new ApiError(409, 'El turno de este ticket ya está cerrado');
     if (cliente && !(await Cliente.exists({ _id: cliente }).session(session)))
       throw new ApiError(400, 'El cliente indicado no existe');
 
@@ -74,11 +106,16 @@ const registrar = asyncHandler(async (req, res) => {
         subtotal,
       });
     }
+    const preciosActualizados = detalle
+      .filter(r => preciosEsperados.has(String(r.producto)) && preciosEsperados.get(String(r.producto)) !== r.precioUnitario)
+      .map(r => ({ producto: r.producto, precioUnitario: r.precioUnitario }));
+    if (preciosActualizados.length) return { preciosActualizados };
     if (pago < total) throw new ApiError(400, `El pago recibido ($${pago}) es menor que el total ($${total})`);
 
     const consecutivo = (await Venta.countDocuments().session(session)) + 1;
     const [venta] = await Venta.create([{
       folio: `V-${String(consecutivo).padStart(6, '0')}`,
+      ...(claveCobro && { claveCobro, firmaCobro }),
       turno: turno._id,
       usuario: req.usuario._id,
       cliente: cliente || null,
@@ -109,10 +146,22 @@ const registrar = asyncHandler(async (req, res) => {
     turno.totalVendido = redondear(turno.totalVendido + total);
     turno.numeroTickets += 1;
     await turno.save({ session });
-    return venta._id;
+    return { ventaId: venta._id };
+  }).catch(async (error) => {
+    if (claveCobro && error.code === 11000 && error.keyPattern?.claveCobro) {
+      const previa = await buscarCobro(null);
+      if (previa) return previa;
+    }
+    throw error;
   });
 
-  res.status(201).json(await Venta.findById(ventaId).populate(POPULATE));
+  if (resultado.preciosActualizados) {
+    return res.status(409).json({
+      mensaje: 'Cambió el precio de un producto. Revisa el ticket antes de cobrar.',
+      preciosActualizados: resultado.preciosActualizados,
+    });
+  }
+  res.status(resultado.repetida ? 200 : 201).json(await Venta.findById(resultado.ventaId).populate(POPULATE));
 });
 
 const listar = asyncHandler(async (req, res) => {

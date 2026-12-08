@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { Ventas } from './ventas';
 import { AuthService } from '../../../services/auth.service';
 
@@ -14,6 +15,7 @@ describe('filtros de ventas', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideRouter([]),
         { provide: AuthService, useValue: { tieneRol: () => true } },
       ],
     });
@@ -24,6 +26,12 @@ describe('filtros de ventas', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('filtra el turno que el administrador abre desde su corte', async () => {
+    await TestBed.inject(Router).navigate([], { queryParams: { turno: 'turno-1' } });
+    http.expectOne(r => r.url === '/api/ventas' && r.params.get('turno') === 'turno-1').flush([]);
+    expect(vista.componentInstance.turnoConsultado()).toBe('turno-1');
+  });
 
   it('consulta el día elegido en la zona de la tienda sin convertirlo a la zona del navegador', () => {
     vista.componentInstance.filtros.setValue({ desde: '2026-12-07', hasta: '2026-12-07' });

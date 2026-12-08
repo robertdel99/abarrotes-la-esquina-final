@@ -39,7 +39,7 @@ test('rechaza pagos y renglones inválidos antes de abrir una transacción', asy
   const iniciar = mock.method(mongoose.connection, 'transaction', async () => {
     throw new Error('No se debe consultar la base');
   });
-  for (const pagoRecibido of [true, null, '', ' ', {}, [], -1, Infinity, 1e20]) {
+  for (const pagoRecibido of [true, null, '', ' ', {}, [], -1, Infinity, 1e20, 0.999]) {
     const r = await ejecutar(ventas.registrar, {
       body: { pagoRecibido, renglones: [{ producto: idProducto, cantidad: 1 }] },
     });
@@ -52,6 +52,13 @@ test('rechaza pagos y renglones inválidos antes de abrir una transacción', asy
     assert.equal(r.error.status, 400);
   }
   assert.equal(iniciar.mock.callCount(), 0);
+});
+
+test('no redondea silenciosamente las fracciones de centavo en el fondo ni en el corte', async () => {
+  const apertura = await ejecutar(turnos.abrir, { body: { fondoInicial: 0.999 } });
+  const cierre = await ejecutar(turnos.cerrar, { params: { id: idTurno }, body: { efectivoContado: 20.123 } });
+  assert.equal(apertura.error.status, 400);
+  assert.equal(cierre.error.status, 400);
 });
 
 test('respeta la oferta cero y comparte sesión en venta, stock, movimientos y turno', async () => {

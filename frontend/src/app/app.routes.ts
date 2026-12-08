@@ -37,7 +37,7 @@ export const routes: Routes = [
   {
     path: '',
     component: LayoutSistema,
-    canActivate: [authGuard],
+    canActivateChild: [authGuard],
     children: [
       {
         path: 'punto-de-venta',
@@ -68,7 +68,7 @@ export const routes: Routes = [
         path: 'productos',
         loadComponent: () =>
           import('./pages/administracion/productos/productos').then((m) => m.Productos),
-        canActivate: [rolGuard('auxiliar', 'administrador')],
+        canActivate: [rolGuard('cajero', 'auxiliar', 'administrador')],
         title: 'Productos',
       },
       {

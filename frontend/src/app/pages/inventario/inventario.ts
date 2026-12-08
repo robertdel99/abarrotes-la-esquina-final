@@ -31,6 +31,7 @@ import { NotificacionesService } from '../../services/notificaciones.service';
 import { ProductosService } from '../../services/productos.service';
 import { ProveedoresService } from '../../services/proveedores.service';
 import { nombreDe } from '../../utils/nombre-de';
+import { validarEntero } from '../../utils/validar-entero';
 
 type Pestana = 'movimientos' | 'registrar' | 'bajos';
 type TipoManual = NuevoMovimiento['tipo'];
@@ -71,6 +72,10 @@ export class Inventario implements OnInit {
   proveedores: WritableSignal<Proveedor[]> = signal([]);
   movimientos: WritableSignal<MovimientoInventario[]> = signal([]);
   cargandoMovimientos: WritableSignal<boolean> = signal(false);
+  errorMovimientos = signal('');
+  pagina = signal(1);
+  paginas = signal(1);
+  total = signal(0);
   enviando: WritableSignal<boolean> = signal(false);
   enviado: WritableSignal<boolean> = signal(false);
   bajos: WritableSignal<Producto[]> = signal([]);
@@ -90,7 +95,7 @@ export class Inventario implements OnInit {
     {
       producto: ['', Validators.required],
       tipo: ['entrada' as TipoManual, Validators.required],
-      cantidad: [1, [Validators.required, Validators.min(1)]],
+      cantidad: [1, [Validators.required, Validators.min(1), validarEntero]],
       motivo: '',
       proveedor: '',
     },
@@ -120,6 +125,7 @@ export class Inventario implements OnInit {
   private notificaciones = inject(NotificacionesService);
   private auth = inject(AuthService);
   private destroyRef = inject(DestroyRef);
+  private consulta = 0;
 
   ngOnInit(): void {
     this.filtros.valueChanges
@@ -163,8 +169,15 @@ export class Inventario implements OnInit {
     this.cargarBajos();
   }
 
-  cargarMovimientos(): void {
+  cargarMovimientos(pagina = 1): void {
+    const consulta = ++this.consulta;
     const valores = this.filtros.getRawValue();
+    this.errorMovimientos.set('');
+    if (valores.desde && valores.hasta && valores.desde > valores.hasta) {
+      this.cargandoMovimientos.set(false);
+      this.errorMovimientos.set('La fecha final debe ser igual o posterior a la inicial.');
+      return;
+    }
     this.cargandoMovimientos.set(true);
     this.inventarioService
       .movimientos({
@@ -172,13 +185,23 @@ export class Inventario implements OnInit {
         tipo: valores.tipo || undefined,
         desde: valores.desde,
         hasta: valores.hasta,
+        limite: 25,
+        pagina,
       })
       .subscribe({
-        next: (lista) => {
-          this.movimientos.set(lista);
+        next: (resultado) => {
+          if (consulta !== this.consulta) return;
+          this.movimientos.set(resultado.movimientos);
+          this.pagina.set(resultado.pagina);
+          this.paginas.set(resultado.paginas);
+          this.total.set(resultado.total);
           this.cargandoMovimientos.set(false);
         },
-        error: () => this.cargandoMovimientos.set(false),
+        error: () => {
+          if (consulta !== this.consulta) return;
+          this.cargandoMovimientos.set(false);
+          this.errorMovimientos.set('No se pudo cargar el historial. Pulsa Actualizar para reintentar.');
+        },
       });
   }
 

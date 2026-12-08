@@ -97,6 +97,8 @@ los precios de compra, venta y oferta deben ser importes no negativos con un má
 | GET | `/api/ventas/:id` | cajero, administrador |
 | PUT | `/api/ventas/:id/cancelar` | cajero, administrador |
 
+Para registrar una venta, envía `renglones` con `producto` y `cantidad`, el `pagoRecibido` y, si aplica, el identificador de `cliente`. La caja también envía el identificador del `turno`, un `precioEsperado` por renglón y una `claveCobro` de 32 caracteres hexadecimales en minúscula. Si el precio cambió, la API devuelve 409 y los precios vigentes antes de aplicar el cobro. Una venta nueva devuelve 201. Repetir la misma solicitud con la misma clave devuelve 200 y el ticket original. Reutilizar la clave con otro contenido devuelve 409.
+
 ## `/api/inventario`
 
 | Método | Ruta | Quién puede |
@@ -104,6 +106,8 @@ los precios de compra, venta y oferta deben ser importes no negativos con un má
 | GET | `/api/inventario/movimientos` | auxiliar, administrador |
 | POST | `/api/inventario/movimientos` | auxiliar, administrador |
 | GET | `/api/inventario/bajos` | auxiliar, administrador |
+
+El historial se filtra por `producto`, `tipo`, `venta`, `desde` y `hasta`. Con `pagina=1&limite=25` devuelve `movimientos`, `pagina`, `paginas` y `total`. Sin `pagina` conserva la respuesta en forma de arreglo. Un movimiento manual requiere una cantidad entera positiva. Salidas y mermas requieren motivo.
 
 ## `/api/reportes`
 

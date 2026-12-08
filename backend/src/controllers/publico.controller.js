@@ -2,6 +2,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const { Producto, Categoria } = require('../models');
 const tienda = require('../config/tienda');
+const fichaEjemplo = require('../config/fichasEjemplo');
 
 const escaparRegex = (texto) => texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -10,6 +11,10 @@ const CAMPOS_PUBLICOS =
 
 const aPublico = (p) => {
   const o = p.toObject({ virtuals: true });
+  if (!o.imagen && !o.descripcion) {
+    const ficha = fichaEjemplo(o.codigo);
+    if (ficha?.nombre === o.nombre) Object.assign(o, ficha);
+  }
   delete o.existencia;
   delete o.existenciaBaja;
   return o;

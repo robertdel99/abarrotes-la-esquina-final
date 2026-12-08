@@ -1,149 +1,75 @@
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<header class="encabezado">
+  <h1>{{ soloOfertas() ? 'Ofertas de la semana' : 'Catálogo' }}</h1>
   @if (soloOfertas()) {
-    <h1 class="h4 mb-0">Ofertas de la semana</h1>
-    <a routerLink="/catalogo" class="btn btn-outline-secondary btn-sm">Ver todo el catálogo</a>
-  } @else {
-    <h1 class="h4 mb-0">Catálogo</h1>
+    <a routerLink="/catalogo">Ver todo el catálogo <span aria-hidden="true">→</span></a>
   }
-</div>
+</header>
 
-<div class="row g-2 mb-4">
-  <div class="col-12 col-md-7">
+<div class="cuerpo">
+  <aside class="filtros" aria-label="Filtros del catálogo">
+    <label for="nombre-producto" class="etiqueta">Buscar producto</label>
     <div class="input-group">
-      <input
-        #texto
-        type="search"
-        class="form-control"
-        placeholder="Buscar producto por nombre"
-        aria-label="Buscar producto por nombre"
-        [value]="busqueda()"
-        (input)="escribir(texto.value)"
-        (keydown.enter)="aplicar()"
-      />
-      @if (busqueda()) {
-        <button
-          type="button"
-          class="btn btn-outline-secondary"
-          (click)="limpiarBusqueda()"
-          aria-label="Limpiar búsqueda"
-        >
-          &times;
-        </button>
-      }
-      <button
-        type="button"
-        class="btn btn-primary"
-        (click)="aplicar()"
-        [disabled]="cargando()"
-      >
-        Buscar
+      <input #texto type="search" class="form-control" id="nombre-producto" placeholder="Nombre"
+        aria-label="Buscar producto por nombre" [value]="busqueda()"
+        (input)="escribir(texto.value)" (keydown.enter)="aplicar()" />
+      <button class="btn btn-primary boton-buscar" type="button" (click)="aplicar()" aria-label="Buscar">
+        <span class="lupa" aria-hidden="true"></span>
       </button>
     </div>
-  </div>
-  <div class="col-12 col-md-5">
-    <select
-      #categoria
-      class="form-select"
-      aria-label="Filtrar por categoría"
-      (change)="aplicar({ categoria: categoria.value })"
-    >
-      <option value="" [selected]="categoriaSeleccionada() === ''">Todas las categorías</option>
-      @for (c of categorias(); track c._id) {
-        <option [value]="c._id" [selected]="categoriaSeleccionada() === c._id">
-          {{ c.nombre }}
-        </option>
+    <div class="grupo">
+      <label for="categoria-publica" class="etiqueta">Categorías</label>
+      <select #categoria id="categoria-publica" class="form-select" aria-label="Filtrar por categoría"
+        (change)="aplicar({ categoria: categoria.value })">
+        <option value="" [selected]="categoriaSeleccionada() === ''">Todas las categorías</option>
+        @for (c of categorias(); track c._id) {
+          <option [value]="c._id" [selected]="categoriaSeleccionada() === c._id">{{ c.nombre }}</option>
+        }
+      </select>
+      @if (errorCategorias()) {
+        <p class="small mt-2 mb-0" role="alert">No se pudieron cargar las categorías.
+          <button type="button" class="btn btn-link p-0" (click)="cargarCategorias()">Reintentar</button>
+        </p>
       }
-    </select>
-  </div>
-  <div class="col-12 d-flex flex-wrap gap-3 pt-1">
-    <label class="form-check">
-      <input #disponibles type="checkbox" class="form-check-input" [checked]="soloDisponibles()"
-        (change)="aplicar({ disponibles: disponibles.checked })" />
-      Con existencias
-    </label>
-    <label class="form-check">
-      <input #ofertas type="checkbox" class="form-check-input" [checked]="soloOfertas()"
-        (change)="aplicar({ ofertas: ofertas.checked })" />
-      En oferta
-    </label>
-  </div>
-</div>
-
-@if (cargando()) {
-  <div class="d-flex align-items-center gap-2 text-secondary">
-    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-    Cargando productos...
-  </div>
-} @else if (error()) {
-  <p role="alert">No se pudo cargar el catálogo.</p>
-  <button class="btn btn-outline-secondary" type="button" (click)="reintentar()">Reintentar</button>
-} @else if (total() === 0) {
-  <p class="text-secondary" role="status">No hay productos que coincidan con tu búsqueda.</p>
-} @else {
-  <p class="small text-secondary mb-2" role="status">
-    {{ total() }} producto{{ total() === 1 ? '' : 's' }}
-  </p>
-  <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3">
-    @for (p of productos(); track p._id) {
-      <div class="col">
-        <div class="card h-100 tarjeta-producto">
-          @if (tieneImagen(p)) {
-            <img
-              [src]="p.imagen"
-              [alt]="p.nombre"
-              class="card-img-top"
-              (error)="onImagenError(p._id)"
-            />
-          } @else {
-            <div
-              class="sin-imagen card-img-top d-flex align-items-center justify-content-center text-secondary small"
-            >
-              Sin imagen
-            </div>
-          }
-          <div class="card-body d-flex flex-column">
-            <h3 class="h6 mb-1">
-              <a
-                [routerLink]="['/catalogo', p._id]"
-                queryParamsHandling="preserve"
-                class="stretched-link text-reset text-decoration-none"
-                >{{ p.nombre }}</a
-              >
-            </h3>
-            <p class="small text-secondary mb-2">{{ nombreDe(p.categoria) }}</p>
-            <div class="mt-auto d-flex flex-wrap justify-content-between align-items-end gap-1">
-              <div>
-                @if (p.enOferta) {
-                  <span class="text-decoration-line-through text-secondary small me-1">{{
-                    p.precioVenta | currency: 'MXN' : 'symbol-narrow'
-                  }}</span>
-                  <span class="fw-semibold text-primary">{{
-                    p.precioOferta | currency: 'MXN' : 'symbol-narrow'
-                  }}</span>
-                } @else {
-                  <span class="fw-semibold">{{
-                    p.precioVenta | currency: 'MXN' : 'symbol-narrow'
-                  }}</span>
-                }
-              </div>
-              @if (p.disponible) {
-                <span class="badge text-bg-primary">Disponible</span>
-              } @else {
-                <span class="badge text-bg-secondary">Agotado</span>
-              }
-            </div>
-          </div>
-        </div>
-      </div>
+    </div>
+    <fieldset class="grupo">
+      <legend class="etiqueta">Disponibilidad</legend>
+      <label class="form-check">
+        <input #disponibles type="checkbox" class="form-check-input" [checked]="soloDisponibles()"
+          (change)="aplicar({ disponibles: disponibles.checked })" />Con existencias
+      </label>
+      <label class="form-check">
+        <input #ofertas type="checkbox" class="form-check-input" [checked]="soloOfertas()"
+          (change)="aplicar({ ofertas: ofertas.checked })" />En oferta
+      </label>
+    </fieldset>
+    @if (busqueda() || categoriaSeleccionada() || soloOfertas() || soloDisponibles()) {
+      <button class="restablecer" type="button" (click)="limpiarFiltros()">Limpiar filtros</button>
     }
-  </div>
-  @if (paginas() > 1) {
-    <nav aria-label="Páginas del catálogo" class="d-flex flex-wrap gap-3 align-items-center mt-4">
-      <button class="btn btn-outline-secondary btn-sm" type="button" [disabled]="pagina() === 1"
-        (click)="aplicar({ pagina: pagina() - 1 })">Anterior</button>
-      <span class="small">Página {{ pagina() }} de {{ paginas() }}</span>
-      <button class="btn btn-outline-secondary btn-sm" type="button" [disabled]="pagina() === paginas()"
-        (click)="aplicar({ pagina: pagina() + 1 })">Siguiente</button>
-    </nav>
-  }
-}
+  </aside>
+
+  <section class="resultados" aria-label="Productos">
+    @if (cargando()) {
+      <p class="text-secondary" role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Cargando productos…</p>
+    } @else if (error()) {
+      <div class="alert alert-danger" role="alert">No se pudo cargar el catálogo.
+        <button class="btn btn-outline-danger btn-sm ms-2" type="button" (click)="reintentar()">Reintentar</button>
+      </div>
+    } @else if (total() === 0) {
+      <p class="text-secondary" role="status">No hay productos que coincidan con tu búsqueda.</p>
+    } @else {
+      <p class="numero" role="status">{{ total() }} producto{{ total() === 1 ? '' : 's' }}</p>
+      <div class="lista">
+        @for (p of productos(); track p._id) { <app-tarjeta-producto [producto]="p" /> }
+      </div>
+      @if (paginas() > 1) {
+        <nav aria-label="Páginas del catálogo" class="paginacion">
+          <button class="btn btn-outline-secondary btn-sm" type="button" [disabled]="pagina() === 1"
+            (click)="aplicar({ pagina: pagina() - 1 })">Anterior</button>
+          <span>Página {{ pagina() }} de {{ paginas() }}</span>
+          <button class="btn btn-outline-secondary btn-sm" type="button" [disabled]="pagina() === paginas()"
+            (click)="aplicar({ pagina: pagina() + 1 })">Siguiente</button>
+        </nav>
+      }
+    }
+  </section>
+</div>

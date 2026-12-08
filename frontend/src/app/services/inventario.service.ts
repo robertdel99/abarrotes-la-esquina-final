@@ -20,14 +20,23 @@ export interface FiltrosMovimientos {
   limite?: number;
 }
 
+export interface PaginaMovimientos {
+  movimientos: MovimientoInventario[];
+  pagina: number;
+  paginas: number;
+  total: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class InventarioService {
   private base = '/api/inventario';
   private http = inject(HttpClient);
 
-  movimientos(filtros: FiltrosMovimientos = {}): Observable<MovimientoInventario[]> {
+  movimientos(filtros: FiltrosMovimientos & { pagina: number }): Observable<PaginaMovimientos>;
+  movimientos(filtros?: FiltrosMovimientos): Observable<MovimientoInventario[]>;
+  movimientos(filtros: FiltrosMovimientos & { pagina?: number } = {}): Observable<MovimientoInventario[] | PaginaMovimientos> {
     const params = aParams(filtros);
-    return this.http.get<MovimientoInventario[]>(`${this.base}/movimientos`, { params });
+    return this.http.get<MovimientoInventario[] | PaginaMovimientos>(`${this.base}/movimientos`, { params });
   }
 
   registrar(movimiento: NuevoMovimiento): Observable<MovimientoInventario> {

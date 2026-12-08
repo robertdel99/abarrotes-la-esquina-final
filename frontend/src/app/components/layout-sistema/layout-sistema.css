@@ -1,17 +1,32 @@
 :host {
   display: block;
+  min-height: 100dvh;
+  color: #24372c;
+  background: #f6f7f2;
 }
-
+.navbar { min-height: 66px; }
+.navbar .container-fluid { padding-inline: clamp(.75rem, 2.5vw, 2.5rem); }
+.menu-lateral { border-color: #dedfd6 !important; }
 .menu-lateral .nav-link {
-  color: #333;
-  border-radius: 0.375rem;
+  padding: .56rem .85rem;
+  color: #34493c;
+  font-size: .94rem;
+  font-weight: 550;
+  border-radius: .45rem;
 }
-
-.menu-lateral .nav-link:hover {
-  background: var(--verde-claro);
+.menu-lateral .nav-link:hover { background: #eef2e9; }
+.menu-lateral .nav-link.active { background: #183f30; color: #fff; }
+main { min-width: 0; padding-inline: clamp(.9rem, 2.8vw, 3rem); }
+@media (min-width: 768px) {
+  .menu-lateral { min-height: calc(100dvh - 66px); }
+  .menu-lateral nav {
+    position: sticky;
+    top: calc(66px + 1rem);
+    max-height: calc(100dvh - 66px - 2rem);
+    overflow-y: auto;
+  }
 }
-
-.menu-lateral .nav-link.active {
-  background: var(--verde);
-  color: #fff;
+@media (max-width: 767px) {
+  .menu-lateral { border-bottom: 1px solid #dedfd6; }
+  .menu-lateral ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

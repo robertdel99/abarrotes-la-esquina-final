@@ -59,6 +59,9 @@ describe('punto de venta', () => {
     caja.onAgregarClick(producto);
     expect(caja.articulos()).toBe(2);
     expect(caja.total()).toBe(50);
+    caja.pagoControl.setValue(50.009);
+    caja.cobrar();
+    http.expectNone('/api/ventas');
     caja.pagoControl.setValue(49);
     caja.cobrar();
     http.expectNone('/api/ventas');
@@ -66,7 +69,7 @@ describe('punto de venta', () => {
     caja.cobrar();
     caja.cobrar();
     const peticion = http.expectOne('/api/ventas');
-    expect(peticion.request.body.renglones).toEqual([{ producto: 'arroz', cantidad: 2 }]);
+    expect(peticion.request.body.renglones).toEqual([{ producto: 'arroz', cantidad: 2, precioEsperado: 25 }]);
     vista.detectChanges();
     expect(vista.nativeElement.querySelector('fieldset').disabled).toBe(true);
     const venta: Venta = {
@@ -99,6 +102,44 @@ describe('punto de venta', () => {
     expect(caja.puedeCobrar()).toBe(true);
   });
 
+  it('reenvía el mismo cobro cuando se perdió la respuesta', () => {
+    abrirCaja();
+    caja.onAgregarClick(producto);
+    caja.pagoControl.setValue(50);
+    caja.cobrar();
+    const original = http.expectOne('/api/ventas');
+    expect(original.request.body.claveCobro).toMatch(/^[a-f\d]{32}$/);
+    expect(original.request.body.turno).toBe(turno._id);
+    original.error(new ProgressEvent('error'));
+    vista.detectChanges();
+    expect(vista.nativeElement.querySelector('fieldset').disabled).toBe(true);
+    caja.cobrar();
+    http.expectNone('/api/ventas');
+    caja.reintentarCobro();
+    const reintento = http.expectOne('/api/ventas');
+    expect(reintento.request.body).toEqual(original.request.body);
+    reintento.flush({ _id: 'venta-1', folio: 'V-000010', total: 25, renglones: [] });
+    abrirCaja();
+    expect(caja.ventaRegistrada()?.folio).toBe('V-000010');
+    expect(caja.cobroPendiente()).toBeNull();
+  });
+
+  it('muestra el precio vigente y solicita otro cobro cuando cambia la oferta', () => {
+    abrirCaja();
+    caja.onAgregarClick(producto);
+    caja.pagoControl.setValue(25);
+    caja.cobrar();
+    http.expectOne('/api/ventas').flush({
+      preciosActualizados: [{ producto: producto._id, precioUnitario: 30 }],
+    }, { status: 409, statusText: 'Conflicto' });
+    http.expectOne(r => r.url === '/api/productos').flush([{ ...producto, precioVenta: 30 }]);
+    expect(caja.total()).toBe(30);
+    expect(caja.puedeCobrar()).toBe(false);
+    expect(caja.faltante()).toBe(5);
+    expect(caja.avisoTicket()).toContain('Revisa el nuevo total');
+    http.expectNone('/api/ventas');
+  });
+
   it('aplica una oferta de cero y valida el nombre del cliente antes de enviarlo', () => {
     abrirCaja();
     caja.onAgregarClick({ ...producto, enOferta: true, precioOferta: 0 });
@@ -107,5 +148,19 @@ describe('punto de venta', () => {
     caja.onSubmit();
     expect(caja.formCliente.controls.nombre.invalid).toBe(true);
     http.expectNone('/api/clientes');
+  });
+
+  it('asocia el cliente recién registrado antes de permitir el cobro', () => {
+    abrirCaja();
+    caja.onAgregarClick(producto);
+    caja.pagoControl.setValue(25);
+    caja.formCliente.setValue({ nombre: 'Ana', apellidos: 'López', telefono: '444 555 0101', correo: 'ana@example.com' });
+    caja.onSubmit();
+    const cliente = http.expectOne('/api/clientes');
+    expect(cliente.request.body.correo).toBe('ana@example.com');
+    expect(caja.puedeCobrar()).toBe(false);
+    cliente.flush({ _id: 'cliente-1', ...cliente.request.body });
+    expect(caja.cliente()?._id).toBe('cliente-1');
+    expect(caja.puedeCobrar()).toBe(true);
   });
 });

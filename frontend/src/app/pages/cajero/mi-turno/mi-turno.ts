@@ -1,17 +1,20 @@
 import { Component, OnInit, WritableSignal, computed, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Turno } from '../../../interfaces';
+import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { Turno, Venta } from '../../../interfaces';
 import { TurnosService } from '../../../services/turnos.service';
+import { VentasService } from '../../../services/ventas.service';
 import { NotificacionesService } from '../../../services/notificaciones.service';
 import { Confirmar } from '../../../components/confirmar/confirmar';
-import { redondear } from '../../../utils/redondear';
+import { redondear, validarEfectivo } from '../../../utils/redondear';
 
 const formatoDinero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
 
 @Component({
   selector: 'app-mi-turno',
-  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe, Confirmar],
+  imports: [ReactiveFormsModule, CurrencyPipe, DatePipe, RouterLink, Confirmar],
   templateUrl: './mi-turno.html',
   styleUrl: './mi-turno.css',
 })
@@ -23,6 +26,8 @@ export class MiTurno implements OnInit {
   corte: WritableSignal<Turno | null> = signal(null);
   confirmandoCierre: WritableSignal<boolean> = signal(false);
   mensajeCierre: WritableSignal<string> = signal('');
+  ventasRecientes = signal<Venta[] | null>(null);
+  errorVentas = signal(false);
 
   efectivoEsperado = computed(() => {
     const t = this.turno();
@@ -30,14 +35,21 @@ export class MiTurno implements OnInit {
   });
 
   formAbrir = inject(FormBuilder).nonNullable.group({
-    fondoInicial: [null as number | null, [Validators.required, Validators.min(0)]],
+    fondoInicial: [null as number | null, [Validators.required, Validators.min(0), validarEfectivo]],
   });
 
   formCerrar = inject(FormBuilder).nonNullable.group({
-    efectivoContado: [null as number | null, [Validators.required, Validators.min(0)]],
+    efectivoContado: [null as number | null, [Validators.required, Validators.min(0), validarEfectivo]],
   });
 
+  private contado = toSignal(this.formCerrar.controls.efectivoContado.valueChanges, { initialValue: null });
+  diferenciaConteo = computed(() => {
+    const valor = this.contado();
+    return valor === null || this.formCerrar.controls.efectivoContado.invalid
+      ? null : redondear(valor - this.efectivoEsperado());
+  });
   private turnosService = inject(TurnosService);
+  private ventasService = inject(VentasService);
   private notificaciones = inject(NotificacionesService);
 
   ngOnInit(): void {
@@ -55,6 +67,8 @@ export class MiTurno implements OnInit {
     this.turnosService.abrir(fondo).subscribe({
       next: (t) => {
         this.turno.set(t);
+        this.ventasRecientes.set([]);
+        this.errorVentas.set(false);
         this.corte.set(null);
         this.formAbrir.reset();
         this.enviando.set(false);
@@ -110,6 +124,7 @@ export class MiTurno implements OnInit {
     this.turnosService.actual().subscribe({
       next: (t) => {
         this.turno.set(t);
+        if (t) this.cargarVentas(t._id);
         this.cargando.set(false);
       },
       error: () => {
@@ -117,6 +132,24 @@ export class MiTurno implements OnInit {
         this.cargando.set(false);
       },
     });
+  }
+
+  cargarVentas(turno: string): void {
+    this.ventasRecientes.set(null);
+    this.errorVentas.set(false);
+    this.ventasService.listar({ turno, limite: 3 }).subscribe({
+      next: ventas => this.ventasRecientes.set(ventas),
+      error: () => this.errorVentas.set(true),
+    });
+  }
+
+  articulos(venta: Venta): number {
+    return venta.renglones.reduce((suma, r) => suma + r.cantidad, 0);
+  }
+
+  cliente(venta: Venta): string {
+    const c = venta.cliente;
+    return c && typeof c === 'object' ? `${c.nombre} ${c.apellidos}`.trim() : 'Público en general';
   }
 
   mostrarError(control: AbstractControl): boolean {

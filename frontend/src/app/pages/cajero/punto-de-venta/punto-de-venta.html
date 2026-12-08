@@ -6,6 +6,7 @@
       >Consultando tu turno...
     </span>
   } @else if (turno(); as t) {
+    <a routerLink="/ventas" [queryParams]="{ turno: t._id }" class="btn btn-sm btn-outline-primary">Consultar ventas del turno</a>
     <span class="badge text-bg-primary fw-normal fs-6">
       Turno abierto desde {{ t.fechaApertura | date: 'HH:mm' }} - {{ t.numeroTickets }}
       {{ t.numeroTickets === 1 ? 'ticket' : 'tickets' }}
@@ -28,7 +29,14 @@
   </div>
 }
 
-<fieldset [disabled]="!hayTurno() || cargandoTurno() || errorTurno() || cobrando() || !!ventaRegistrada()">
+@if (cobroPendiente() && !cobrando()) {
+  <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+    <span>Falta confirmar el último cobro. Reintenta para recuperar su ticket.</span>
+    <button type="button" class="btn btn-sm btn-outline-dark" (click)="reintentarCobro()">Reintentar cobro</button>
+  </div>
+}
+
+<fieldset [disabled]="!hayTurno() || cargandoTurno() || errorTurno() || cobrando() || !!cobroPendiente() || !!ventaRegistrada()">
   <div class="row g-3">
     <div class="col-lg-7">
       <div class="card h-100">
@@ -75,7 +83,11 @@
                   <div
                     class="list-group-item d-flex justify-content-between align-items-center gap-3"
                   >
-                    <div class="min-w-0">
+                    @if (p.imagen) {
+                      <img #foto class="foto-producto" [src]="p.imagen" alt="" width="48" height="48"
+                        loading="lazy" (load)="foto.hidden = false" (error)="foto.hidden = true" />
+                    }
+                    <div class="min-w-0 flex-grow-1">
                       <div class="fw-semibold text-truncate">{{ p.nombre }}</div>
                       <div class="small text-secondary">
                         Código: {{ p.codigo }} - Existencia: {{ existenciaDe(p) }}
@@ -354,7 +366,13 @@
                       Escribe un teléfono válido (de 7 a 15 dígitos).
                     </div>
                   </div>
-                  <div class="col-sm-6 d-flex align-items-end justify-content-end gap-2">
+                  <div class="col-sm-6">
+                    <label for="nuevoCorreo" class="form-label small mb-1">Correo</label>
+                    <input id="nuevoCorreo" type="email" class="form-control form-control-sm"
+                      formControlName="correo" [class.is-invalid]="formCliente.controls.correo.touched && formCliente.controls.correo.invalid" />
+                    <div class="invalid-feedback">Escribe un correo válido.</div>
+                  </div>
+                  <div class="col-12 d-flex align-items-end justify-content-end gap-2">
                     <button
                       type="button"
                       class="btn btn-sm btn-outline-secondary"
@@ -404,15 +422,18 @@
                   id="pagoRecibido"
                   type="number"
                   min="0"
-                  step="any"
+                  step="0.01"
                   inputmode="decimal"
                   class="form-control"
                   placeholder="0.00"
                   [formControl]="pagoControl"
-                  [class.is-invalid]="pagoInsuficiente()"
+                  [class.is-invalid]="pagoInsuficiente() || pagoControl.invalid"
                   (keydown.enter)="onPagoEnter()"
                 />
               </div>
+              @if (pagoControl.invalid) {
+                <div class="small text-danger">Captura un importe positivo o cero con un máximo de dos decimales.</div>
+              }
             </div>
             <div class="col-6 text-end">
               <div class="small text-secondary">Cambio</div>
@@ -463,11 +484,11 @@
 />
 
 @if (ventaRegistrada(); as venta) {
-  <div class="modal d-block" tabindex="-1" style="background: rgba(0, 0, 0, 0.5)">
+  <div class="modal d-block" role="dialog" aria-modal="true" aria-labelledby="tituloTicket" tabindex="-1" style="background: rgba(0, 0, 0, 0.5)">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-header">
-          <h5 class="modal-title">Ticket {{ venta.folio }}</h5>
+          <h5 class="modal-title" id="tituloTicket">Ticket {{ venta.folio }}</h5>
           <button
             type="button"
             class="btn-close"
@@ -477,6 +498,9 @@
         </div>
         <div class="modal-body">
           <p class="fw-semibold text-center mb-1">Abarrotes La Esquina</p>
+          @if (venta.estado === 'cancelada') {
+            <p class="text-center text-danger fw-semibold">Venta cancelada</p>
+          }
           <p class="small text-secondary text-center mb-3">
             {{ venta.fecha | date: 'dd/MM/yyyy HH:mm' }} - Cliente: {{ nombreClienteVenta(venta) }}
           </p>
@@ -517,7 +541,9 @@
               venta.cambio | currency: 'MXN' : 'symbol-narrow'
             }}</strong>
           </div>
-          <p class="small text-secondary text-center mt-3 mb-0">¡Gracias por su compra!</p>
+          @if (venta.estado === 'registrada') {
+            <p class="small text-secondary text-center mt-3 mb-0">¡Gracias por su compra!</p>
+          }
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-primary" (click)="onNuevaVentaClick()">

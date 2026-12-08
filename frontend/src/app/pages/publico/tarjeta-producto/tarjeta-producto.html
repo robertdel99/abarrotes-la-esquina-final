@@ -1,0 +1,22 @@
+@let p = producto();
+<article class="producto">
+  <div class="foto">
+    @if (p.imagen && !imagenRota()) {
+      <img [src]="p.imagen" [alt]="p.nombre" loading="lazy" (error)="imagenRota.set(true)" />
+    } @else {
+      <span class="sin-foto">Sin imagen</span>
+    }
+    @if (p.enOferta) { <span class="oferta">Oferta</span> }
+  </div>
+  <div class="datos">
+    <p class="categoria">{{ nombreDe(p.categoria, '') }}</p>
+    <h3><a [routerLink]="['/catalogo', p._id]"
+      [queryParams]="desdeOfertas() ? { ofertas: true } : null"
+      [queryParamsHandling]="desdeOfertas() ? 'replace' : 'preserve'">{{ p.nombre }}</a></h3>
+    <div class="precios">
+      <strong>{{ (p.enOferta ? p.precioOferta : p.precioVenta) | currency: 'MXN' : 'symbol-narrow' }}</strong>
+      @if (p.enOferta) { <del>{{ p.precioVenta | currency: 'MXN' : 'symbol-narrow' }}</del> }
+    </div>
+    <span class="estado" [class.agotado]="!p.disponible">{{ p.disponible ? 'Disponible' : 'Agotado' }}</span>
+  </div>
+</article>

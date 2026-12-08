@@ -65,13 +65,28 @@ async function main() {
   comprobar(r.status === 201, 'abrir turno de pruebas', r);
   const turno = r.data._id;
 
-  const ventas = await Promise.all([vender(producto), vender(producto)]);
+  const cobro = {
+    turno, claveCobro: '123456789abcdef0123456789abcdef0', pagoRecibido: 100,
+    renglones: [{ producto, cantidad: 1, precioEsperado: 0.1 }],
+  };
+  const registrarCobro = body => api('POST', '/api/ventas', { rol: 'cajero', body });
+  r = await registrarCobro({ ...cobro, renglones: [{ producto, cantidad: 1, precioEsperado: 0.2 }] });
+  comprobar(r.status === 409 && r.data.preciosActualizados[0].precioUnitario === 0.1,
+    'un precio modificado requiere revisar el ticket antes de cobrar', r);
+
+  const respuestas = await Promise.all([registrarCobro(cobro), registrarCobro(cobro), vender(producto)]);
+  const ventas = respuestas.filter(v => v.status === 201);
+  comprobar(ventas.length === 2 && respuestas.slice(0, 2).every(v => [200, 201].includes(v.status))
+    && respuestas[0].data.folio === respuestas[1].data.folio,
+    'dos peticiones del mismo cobro entregan un solo folio', respuestas);
   comprobar(ventas.every((v) => v.status === 201), 'dos cobros simultáneos se guardan', ventas);
   comprobar(new Set(ventas.map((v) => v.data.folio)).size === 2, 'folios diferentes al cobrar a la vez');
   r = await api('GET', `/api/productos/${producto}`, { rol: 'cajero' });
   comprobar(r.data.existencia === 8, 'los dos cobros descuentan exactamente dos unidades');
   r = await api('GET', '/api/turnos/actual', { rol: 'cajero' });
   comprobar(r.data.numeroTickets === 2 && casi(r.data.totalVendido, 0.2), 'el corte acumula ambos cobros sin perder ninguno', r.data);
+  r = await registrarCobro({ ...cobro, pagoRecibido: 200 });
+  comprobar(r.status === 409, 'rechazar una clave ya usada con un pago diferente', r);
 
   const cancelaciones = await Promise.all([
     api('PUT', `/api/ventas/${ventas[0].data._id}/cancelar`, { rol: 'cajero' }),
@@ -160,6 +175,9 @@ async function main() {
 
   r = await api('PUT', `/api/turnos/${turno}/cerrar`, { rol: 'cajero', body: { efectivoContado: 50.2 } });
   comprobar(r.status === 200, 'cerrar turno principal');
+  r = await registrarCobro(cobro);
+  comprobar(r.status === 200 && r.data._id === respuestas[0].data._id,
+    'un reintento recupera el ticket original incluso después del corte', r);
   r = await api('PUT', `/api/ventas/${ventas[1].data._id}/cancelar`);
   comprobar(r.status === 409, 'un administrador tampoco altera ventas de un corte cerrado');
 
