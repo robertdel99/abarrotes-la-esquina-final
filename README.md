@@ -2,6 +2,13 @@
 
 Punto de venta de Roberto Francisco Delgado Flores para la materia Aplicaciones Web Escalables. El catálogo es público. El personal registra las compras de mostrador, los movimientos de inventario y los cortes de caja en el área privada.
 
+## Documentos de entrega
+
+| Documento | Para consultar | Para editar |
+| --- | --- | --- |
+| Especificación del proyecto | [PDF](docs/entrega/Especificacion-del-proyecto-Abarrotes-La-Esquina.pdf) | [Word](docs/entrega/Especificacion-del-proyecto-Abarrotes-La-Esquina.docx) |
+| Memoria técnica | [PDF](docs/entrega/Memoria-tecnica-Abarrotes-La-Esquina.pdf) | [Word](docs/entrega/Memoria-tecnica-Abarrotes-La-Esquina.docx) |
+
 ## Abrir la tienda
 
 Se necesita Node.js 24. Desde la carpeta de este README, con Docker Desktop en ejecución en Windows o macOS, o Docker Engine con Compose en Linux, ejecuta lo siguiente.
