@@ -2,6 +2,8 @@
 
 Punto de venta de Roberto Francisco Delgado Flores para la materia Aplicaciones Web Escalables. El catálogo es público. El personal registra las compras de mostrador, los movimientos de inventario y los cortes de caja en el área privada.
 
+[Abrir la tienda en vivo](https://abarrotes-la-esquina.srv1793738.hstgr.cloud/) · [Acceso del personal](https://abarrotes-la-esquina.srv1793738.hstgr.cloud/login)
+
 ## Documentos de entrega
 
 | Documento | Para consultar | Para editar |
@@ -35,7 +37,7 @@ npm run local
 
 Para volver a abrir la tienda, ejecuta `npm run local`. Para cerrarla, presiona Ctrl+C y ejecuta `npm run mongo:detener`.
 
-## Cuentas de demostración
+## Cuentas de demostración local
 
 | Rol | Correo | Contraseña |
 | --- | --- | --- |
