@@ -11,6 +11,8 @@ Punto de venta de Roberto Francisco Delgado Flores para la materia Aplicaciones 
 | Especificación del proyecto | [PDF](docs/entrega/Especificacion-del-proyecto-Abarrotes-La-Esquina.pdf) | [Word](docs/entrega/Especificacion-del-proyecto-Abarrotes-La-Esquina.docx) |
 | Memoria técnica | [PDF](docs/entrega/Memoria-tecnica-Abarrotes-La-Esquina.pdf) | [Word](docs/entrega/Memoria-tecnica-Abarrotes-La-Esquina.docx) |
 
+[Guion de exposición y arquitectura del sistema (PDF)](docs/entrega/Guion-para-presentar-Abarrotes-La-Esquina.pdf)
+
 ## Abrir la tienda
 
 Se necesita Node.js 24. Desde la carpeta de este README, con Docker Desktop en ejecución en Windows o macOS, o Docker Engine con Compose en Linux, ejecuta lo siguiente.
